@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "control-tower": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["-m", "control_tower", "mcp"],
+      "env": { "CONTROL_TOWER_PRINCIPAL": "eng-alex" }
+    }
+  }
+}

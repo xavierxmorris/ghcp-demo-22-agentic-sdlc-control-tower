@@ -1,0 +1,36 @@
+{
+  "_note": "Synthetic identities. Group names model Entra security groups; nothing here is a real account.",
+  "principals": {
+    "eng-alex": {
+      "kind": "engineer (delegated user identity)",
+      "github_login": "alex-demo",
+      "entra_groups": ["engineering-all", "claims-product"],
+      "knowledge_groups": ["engineering-all", "claims-product"]
+    },
+    "eng-priya": {
+      "kind": "engineer (delegated user identity)",
+      "github_login": "priya-demo",
+      "entra_groups": ["engineering-all", "payments-team"],
+      "knowledge_groups": ["engineering-all", "payments-team"]
+    },
+    "cloud-agent-repo-secret": {
+      "kind": "service identity via repository MCP secret (COPILOT_MCP_*)",
+      "github_login": "Copilot",
+      "entra_groups": [],
+      "knowledge_groups": ["*"],
+      "warning": "An admin or broad query key sees every document. Scope the knowledge base, not the caller."
+    },
+    "cloud-agent-scoped-kb": {
+      "kind": "service identity bound to an engineering-only knowledge base",
+      "github_login": "Copilot",
+      "entra_groups": [],
+      "knowledge_groups": ["engineering-all"]
+    },
+    "workflow-github-token": {
+      "kind": "GitHub Actions GITHUB_TOKEN (workflow identity)",
+      "github_login": "github-actions[bot]",
+      "entra_groups": [],
+      "knowledge_groups": ["engineering-all"]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "_note": "Synthetic enterprise audit-log excerpt filtered with actor:Copilot. Field names follow GitHub's agentic audit event reference (action, actor_is_agent, agent_session_id, user).",
+  "events": [
+    {"@timestamp": "2026-12-06T22:05:10Z", "action": "git.push", "actor": "Copilot", "actor_is_agent": true, "agent_session_id": "4f1c2a9e-0d11-4c55-9a1e-7b2d61e0a001", "user": "dispatch-bot", "repo": "demo-org/claims-platform"},
+    {"@timestamp": "2026-12-06T22:30:40Z", "action": "pull_request.create", "actor": "Copilot", "actor_is_agent": true, "agent_session_id": "4f1c2a9e-0d11-4c55-9a1e-7b2d61e0a001", "user": "dispatch-bot", "repo": "demo-org/claims-platform"},
+    {"@timestamp": "2026-12-06T23:11:02Z", "action": "git.push", "actor": "Copilot", "actor_is_agent": true, "agent_session_id": "4f1c2a9e-0d11-4c55-9a1e-7b2d61e0a002", "user": "priya-demo", "repo": "demo-org/claims-platform"},
+    {"@timestamp": "2026-12-06T23:47:30Z", "action": "pull_request.create", "actor": "Copilot", "actor_is_agent": true, "agent_session_id": "4f1c2a9e-0d11-4c55-9a1e-7b2d61e0a002", "user": "priya-demo", "repo": "demo-org/claims-platform"},
+    {"@timestamp": "2026-12-07T02:40:12Z", "action": "pull_request.create", "actor": "Copilot", "actor_is_agent": true, "agent_session_id": "4f1c2a9e-0d11-4c55-9a1e-7b2d61e0a003", "user": "Copilot", "repo": "demo-org/claims-platform"},
+    {"@timestamp": "2026-12-07T03:21:55Z", "action": "pull_request.create", "actor": "Copilot", "actor_is_agent": true, "agent_session_id": "4f1c2a9e-0d11-4c55-9a1e-7b2d61e0a004", "user": "facilitator", "repo": "demo-org/claims-platform"},
+    {"@timestamp": "2026-12-07T00:58:59Z", "action": "git.push", "actor": "Copilot", "actor_is_agent": true, "agent_session_id": "4f1c2a9e-0d11-4c55-9a1e-7b2d61e0a006", "user": "alex-demo", "repo": "demo-org/claims-platform"},
+    {"@timestamp": "2026-12-07T05:12:00Z", "action": "git.push", "actor": "Copilot", "actor_is_agent": true, "agent_session_id": "9a9a9a9a-0000-4000-8000-00000000beef", "user": "unknown-contractor", "repo": "demo-org/claims-platform"}
+  ]
+}

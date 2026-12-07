@@ -1,0 +1,59 @@
+name: pr-guardrails
+
+# Runs the AGENTS.md guardrails on every pull request, including Copilot's.
+# Untrusted PR text is passed through environment variables and files, never
+# interpolated into the script. The job never checks out or runs PR code with
+# write credentials: it reads the diff only.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: guardrails-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+      - name: Fetch the PR head as data
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "pull/${PR_NUMBER}/head:refs/remotes/pr/head" && git cat-file -e "${HEAD_SHA}^{commit}"
+      - name: Collect PR metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SIMULATED_AGENT: ${{ contains(github.event.pull_request.labels.*.name, 'simulated-agent') }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/body.md"
+          if [ "$SIMULATED_AGENT" = "true" ]; then echo "AUTHOR=copilot-swe-agent[bot]" >> "$GITHUB_ENV"; else echo "AUTHOR=$PR_AUTHOR" >> "$GITHUB_ENV"; fi
+          approvers=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/reviews" --jq '[.[] | select(.state=="APPROVED") | .user.login] | unique | join(",")')
+          echo "APPROVERS=$approvers" >> "$GITHUB_ENV"
+      - name: Evaluate guardrails
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python -m control_tower guard --base "$BASE_SHA" --head "$HEAD_SHA"
+          --author "$AUTHOR" --approvers "$APPROVERS" --body-file "$RUNNER_TEMP/body.md"
+          --summary "$GITHUB_STEP_SUMMARY"

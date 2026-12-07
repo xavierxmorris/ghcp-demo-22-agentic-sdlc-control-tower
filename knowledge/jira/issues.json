@@ -1,0 +1,29 @@
+[
+  {
+    "doc_id": "CLM-1188",
+    "source": "jira",
+    "title": "Income protection partial-month benefit underpaid",
+    "allowed_groups": ["engineering-all", "payments-team"],
+    "updated": "2026-10-28",
+    "status": "Done",
+    "body": "Synthetic incident. Rounding the daily income-protection rate before multiplying by payable days underpaid partial months. Fix: round only the final amount half-up to cents. Regression test added to the payments suite."
+  },
+  {
+    "doc_id": "CLM-1204",
+    "source": "jira",
+    "title": "Claimants not told which documents are outstanding",
+    "allowed_groups": ["engineering-all", "claims-product"],
+    "updated": "2026-11-12",
+    "status": "To Do",
+    "body": "Synthetic story. Claims waiting on documents generate call-centre contacts. Notify the claimant with the missing document types only. Links SPEC-FT2 FR-001."
+  },
+  {
+    "doc_id": "CLM-1211",
+    "source": "jira",
+    "title": "Personal details found in assessment debug logs",
+    "allowed_groups": ["engineering-all"],
+    "updated": "2026-11-20",
+    "status": "Done",
+    "body": "Synthetic incident. A debug statement logged the claimant name and date of birth. Standard STD-02 now blocks logging of personal fields; use opaque claim ids and reason codes."
+  }
+]

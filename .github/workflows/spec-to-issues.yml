@@ -1,0 +1,47 @@
+name: spec-to-issues
+
+# Concept -> tasks -> tickets. Publishes one GitHub issue per spec requirement
+# with the workflow identity (GITHUB_TOKEN). Idempotent: existing titles are skipped.
+# Dry-run unless dispatched with live=true or the SPEC_TO_ISSUES_LIVE variable is 'true'.
+
+on:
+  push:
+    branches: [main]
+    paths: ["specs/**"]
+  workflow_dispatch:
+    inputs:
+      live:
+        description: "Create issues (otherwise dry-run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: spec-to-issues
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+      - name: Plan
+        run: python -m control_tower plan
+      - name: Publish to GitHub Issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE: ${{ inputs.live == true || vars.SPEC_TO_ISSUES_LIVE == 'true' }}
+        run: |
+          if [ "$LIVE" = "true" ]; then flag="--live"; else flag=""; fi
+          python -m control_tower publish --tracker github --repo "$GITHUB_REPOSITORY" $flag | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Jira adapter (synthetic fixture)
+        run: python -m control_tower publish --tracker jira | tee -a "$GITHUB_STEP_SUMMARY"

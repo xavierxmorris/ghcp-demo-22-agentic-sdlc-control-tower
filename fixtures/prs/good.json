@@ -1,0 +1,7 @@
+{
+  "title": "Notify claimant of outstanding documents",
+  "author": "copilot-swe-agent[bot]",
+  "body": "Implements FR-001\n\nContext used: codegraph_impact(assess_claim) -> owners @demo-org/claims-product; knowledge CONF-CLM-210, ADR-0002; memory mem-seed000002.\nTests: test_notifies_claimant_of_missing_document_types_only.\nNOT VERIFIED: claimant-facing template wording (product owner).",
+  "approvals": ["@demo-org/claims-product"],
+  "diff": "good.diff"
+}

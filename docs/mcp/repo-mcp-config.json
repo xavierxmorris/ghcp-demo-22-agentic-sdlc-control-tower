@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "control-tower": {
+      "type": "local",
+      "command": "python",
+      "args": ["-m", "control_tower", "mcp"],
+      "tools": ["codegraph_find", "codegraph_impact", "knowledge_search", "memory_recall", "memory_propose", "plan_spec", "guardrails_check"],
+      "env": {
+        "CONTROL_TOWER_PRINCIPAL": "cloud-agent-scoped-kb"
+      }
+    },
+    "foundry-iq": {
+      "type": "http",
+      "url": "https://YOUR-SEARCH-SERVICE.search.windows.net/knowledgebases/claims-engineering-kb/mcp?api-version=2026-11-01-preview",
+      "headers": {
+        "api-key": "$COPILOT_MCP_FOUNDRY_IQ_KEY"
+      },
+      "tools": ["knowledge_base_retrieve"]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "_note": "Maps GitHub logins who approved a PR to the demo teams in config/CODEOWNERS.teams. Replace with real team membership (gh api orgs/ORG/teams/TEAM/members) in your organisation.",
+  "@demo-org/payments-team": [],
+  "@demo-org/fraud-team": [],
+  "@demo-org/claims-product": ["xavierxmorris"],
+  "@demo-org/platform-engineering": ["xavierxmorris"]
+}

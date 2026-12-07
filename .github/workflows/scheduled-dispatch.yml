@@ -1,0 +1,45 @@
+name: scheduled-dispatch
+
+# Scheduled orchestration for repositories that cannot use native Copilot
+# automations (automations need a private or internal repository). Each run
+# starts ready tasks (dependencies closed, not already with Copilot) up to a
+# concurrency limit. Prefer a native shared automation where available.
+
+on:
+  schedule:
+    - cron: "17 20 * * 0-4" # 07:17 AEDT Monday-Friday
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Maximum concurrent Copilot tasks"
+        type: number
+        default: 2
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: agent-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: agent-dispatch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+      - name: Start ready tasks
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_USER_TOKEN || github.token }}
+          ENABLED: ${{ vars.AGENT_DISPATCH_ENABLED == 'true' && secrets.COPILOT_USER_TOKEN != '' }}
+          LIMIT: ${{ inputs.limit || 2 }}
+        run: |
+          if [ "$ENABLED" = "true" ]; then flag="--live"; else flag=""; echo "dry-run: set AGENT_DISPATCH_ENABLED and COPILOT_USER_TOKEN to assign"; fi
+          python -m control_tower dispatch --repo "$GITHUB_REPOSITORY" --scheduled --limit "$LIMIT" $flag | tee -a "$GITHUB_STEP_SUMMARY"

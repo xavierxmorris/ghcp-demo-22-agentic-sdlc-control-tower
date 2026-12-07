@@ -1,0 +1,12 @@
+# Demo team ownership in CODEOWNERS syntax. The code graph and guardrails read this file.
+# In a real organisation this is your .github/CODEOWNERS; the demo keeps fictional teams
+# here so GitHub does not flag unknown owners. Ownership drives review routing (AGENTS.md STD-05).
+*                           @xavierxmorris
+/claims_app/payments.py     @demo-org/payments-team
+/claims_app/fraud.py        @demo-org/fraud-team
+/claims_app/assessment.py   @demo-org/claims-product
+/claims_app/intake.py       @demo-org/claims-product
+/AGENTS.md                  @demo-org/platform-engineering
+/control_tower/guardrails.py @demo-org/platform-engineering
+/.github/                   @demo-org/platform-engineering
+/config/                    @demo-org/platform-engineering

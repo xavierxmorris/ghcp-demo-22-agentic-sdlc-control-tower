@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ghcp-demo-22-agentic-sdlc-control-tower"
+version = "0.1.0"
+description = "Agentic SDLC reference demo: spec to issues to cloud agent, harness guardrails, MCP context (code graph, memory, knowledge) and a control tower"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Xavier X. Morris" }]
+dependencies = []
+
+[project.scripts]
+control-tower = "control_tower.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["control_tower*", "claims_app*"]
