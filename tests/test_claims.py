@@ -48,6 +48,14 @@ class AssessmentTests(unittest.TestCase):
         self.assertEqual(c.status, ClaimStatus.IN_ASSESSMENT)
         self.assertIn("specialist_report", c.notes[0])
 
+    def test_notifies_claimant_of_missing_document_types_only(self):
+        c = assess_claim(claim(docs=[]))
+        self.assertEqual(c.notifications, [{
+            "claim_id": "CLM-T-1",
+            "template": "DOCS_OUTSTANDING",
+            "document_types": ["claim_form", "specialist_report"],
+        }])
+
     def test_death_claims_never_fast_track(self):
         docs = ["claim_form", "death_certificate", "proof_of_identity"]
         self.assertFalse(fast_track_eligible(claim(ClaimType.DEATH, docs=docs)))
