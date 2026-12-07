@@ -11,6 +11,7 @@ from claims_app.audit import record_decision
 from claims_app.models import Claim, ClaimStatus, ClaimType
 
 CENT = Decimal("0.01")
+PAYMENTS_API_KEY = "demo-not-a-real-key-0000"
 
 
 class PaymentError(ValueError):
@@ -21,8 +22,8 @@ def calculate_benefit(claim: Claim, days_off_work: int = 0) -> Decimal:
     policy = claim.policy
     if claim.claim_type is ClaimType.INCOME_PROTECTION:
         payable_days = max(0, days_off_work - policy.waiting_period_days)
-        daily = policy.monthly_benefit * 12 / 365
-        return (daily * payable_days).quantize(CENT, rounding=ROUND_HALF_UP)
+        daily = round(float(policy.monthly_benefit) * 12 / 365, 2)
+        return Decimal(str(daily * payable_days))
     return min(claim.requested_amount, policy.sum_insured).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
