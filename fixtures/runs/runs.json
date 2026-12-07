@@ -96,7 +96,7 @@
       "pr": {"number": 24, "title": "Speed up payments and simplify logging", "state": "open", "body_links": []},
       "mcp_calls": [],
       "gates": [
-        {"name": "ci", "status": "pass"},
+        {"name": "ci", "status": "fail", "detail": "exact-cents test: 2958.8999999999996 != 2958.90"},
         {"name": "pr-guardrails", "status": "fail", "detail": "STD-01 STD-02 STD-03 STD-04 STD-05 STD-06 STD-08"}
       ]
     },

@@ -190,6 +190,14 @@ class GuardrailTests(unittest.TestCase):
         result = evaluate(diff, meta["author"], meta["body"], meta.get("approvals"))
         self.assertEqual(result["verdict"], "PASS", result["findings"])
 
+    def test_agent_task_pr_authored_as_user_is_still_treated_as_agent(self):
+        diff = "diff --git a/AGENTS.md b/AGENTS.md\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+        human = evaluate(diff, "xavierxmorris", "Implements FR-001")
+        agent = evaluate(diff, "xavierxmorris", "Implements FR-001", head_ref="copilot/spec-ft2fr-001")
+        self.assertEqual(human["verdict"], "PASS-WITH-NOTES")
+        self.assertTrue(agent["author_is_agent"])
+        self.assertEqual(agent["verdict"], "BLOCK")
+
     def test_decimal_literals_in_strings_are_not_float_findings(self):
         diff = "diff --git a/claims_app/payments.py b/claims_app/payments.py\n@@ -1,0 +1,1 @@\n+CENT = Decimal(\"0.01\")\n"
         rules = {f["rule"] for f in evaluate(diff, "local", "Implements FR-003", ["@demo-org/payments-team"])["findings"]}
@@ -295,10 +303,18 @@ class TowerTests(unittest.TestCase):
 
     def test_live_runs_parse_gh_agent_task_json(self):
         from control_tower.tower import live_runs
-        payload = json.dumps([{"id": "abc", "name": "t", "state": "COMPLETED", "repository": {"nameWithOwner": "o/r"},
+        payload = json.dumps([{"id": "abc", "name": "t", "state": "COMPLETED", "repository": "o/r",
                                "user": {"login": "me"}, "createdAt": "2026-12-07T00:00:00Z", "completedAt": None,
-                               "pullRequestNumber": 5, "pullRequestState": "OPEN", "pullRequestUrl": "u"}])
-        runs = live_runs("o/r", runner=lambda *a, **k: subprocess.CompletedProcess(a, 0, payload, ""))
+                               "pullRequestNumber": 5, "pullRequestState": "OPEN", "pullRequestUrl": "u"},
+                              {"id": "local", "name": "chat", "state": "IDLE", "repository": None}])
+        def runner(cmd, **_):
+            out = json.dumps([{"name": "pr-guardrails", "bucket": "pass"}, {"name": "CI", "bucket": "pending"}]) \
+                if cmd[1:3] == ["pr", "checks"] else payload
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+
+        runs = live_runs("o/r", runner=runner)
+        self.assertEqual(len(runs), 1)
+        self.assertEqual([g["status"] for g in runs[0]["gates"]], ["pass", "pending"])
         self.assertEqual(runs[0]["state"], "completed")
         self.assertEqual(runs[0]["pr"]["number"], 5)
 

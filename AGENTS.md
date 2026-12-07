@@ -14,6 +14,12 @@ the `STD-*` rules on every pull request; a rule here without a check is a wish.
    - `memory_recall` for the module scope (for example `claims_app/payments`).
 3. If knowledge and code disagree, stop and ask in the PR; do not guess.
 
+If the MCP tools are not available in your session, run the same tools from
+the shell — they return the same data:
+`python -m control_tower graph impact <symbol>`,
+`python -m control_tower knowledge "<question>" --as cloud-agent-scoped-kb`,
+`python -m control_tower memory recall --scope <module>`.
+
 ## 2. Standards (enforced)
 
 | ID | Rule | Check |

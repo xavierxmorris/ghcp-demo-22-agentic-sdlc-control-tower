@@ -67,15 +67,24 @@ def parse_diff(diff: str) -> list[FileChange]:
     return files
 
 
+AGENT_BODY_MARKER = "<!-- START COPILOT CODING AGENT"
+
+
+def is_agent_pr(author: str, body: str = "", head_ref: str = "") -> bool:
+    """Agent-task PRs can be authored as the initiating user, so also check the branch and body marker."""
+    return (author.lower() in AGENT_AUTHORS or head_ref.startswith("copilot/")
+            or AGENT_BODY_MARKER in (body or ""))
+
+
 def evaluate(diff: str, author: str, body: str, approvals: list[str] | None = None,
-             codeowners_text: str | None = None) -> dict:
+             codeowners_text: str | None = None, head_ref: str = "") -> dict:
     approvals = approvals or []
     if codeowners_text is None:
         codeowners_text = (ROOT / "config" / "CODEOWNERS.teams").read_text(encoding="utf-8")
     rules = parse_codeowners(codeowners_text)
     files = parse_diff(diff)
     findings: list[Finding] = []
-    is_agent = author.lower() in AGENT_AUTHORS
+    is_agent = is_agent_pr(author, body, head_ref)
     changed_lines = sum(len(f.added) + f.removed for f in files)
 
     for change in files:

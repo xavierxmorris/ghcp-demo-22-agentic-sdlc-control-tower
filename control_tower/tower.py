@@ -21,6 +21,7 @@ from control_tower.memory import MemoryStore
 from control_tower.planner import load_spec, plan_summary
 
 AGENT_TASK_FIELDS = "id,name,state,repository,user,createdAt,completedAt,pullRequestNumber,pullRequestState,pullRequestUrl"
+BUCKET_STATUS = {"pass": "pass", "fail": "fail", "pending": "pending", "skipping": "pending", "cancel": "fail"}
 
 
 def _minutes(run: dict) -> int | None:
@@ -68,19 +69,28 @@ def live_runs(repo: str, runner=subprocess.run) -> list[dict]:
     for item in json.loads(out or "[]"):
         repository = item.get("repository") or {}
         name = repository.get("nameWithOwner") if isinstance(repository, dict) else str(repository)
-        if repo and name and name.lower() != repo.lower():
+        if repo and (not name or name.lower() != repo.lower()):
             continue
         user = item.get("user") or {}
         login = user.get("login") if isinstance(user, dict) else str(user)
         number = item.get("pullRequestNumber")
+        gates = []
+        if number:
+            checks = runner(["gh", "pr", "checks", str(number), "--repo", name, "--json", "name,bucket"],
+                            capture_output=True, text=True)
+            try:
+                gates = [{"name": c["name"], "status": BUCKET_STATUS.get(c.get("bucket"), "pending")}
+                         for c in json.loads(checks.stdout or "[]")]
+            except (json.JSONDecodeError, TypeError, KeyError):
+                gates = []
         runs.append({
             "agent_session_id": item.get("id"), "task": None, "issue": None, "tracker_ref": None,
             "trigger": "live (gh agent-task)", "initiator": login, "executing_identity": f"user-to-server ({login})",
             "environment": "unknown", "custom_agent": None, "state": str(item.get("state", "")).lower(),
             "started_at": item.get("createdAt"), "completed_at": item.get("completedAt"), "ai_credits": 0,
-            "pr": {"number": number, "title": item.get("name"), "state": item.get("pullRequestState"),
+            "pr": {"number": number, "title": item.get("name"), "state": str(item.get("pullRequestState") or "").lower(),
                    "url": item.get("pullRequestUrl"), "body_links": ["live: not inspected"]} if number else None,
-            "mcp_calls": [], "gates": [], "live": True,
+            "mcp_calls": [], "gates": gates, "live": True,
         })
     return runs
 

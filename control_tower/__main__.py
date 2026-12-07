@@ -101,7 +101,7 @@ def cmd_guard(args) -> int:
         author, approvals = args.author, [a for a in (args.approvals or "").split(",") if a]
         if args.approvers:
             approvals += guardrails.teams_for_approvers([a for a in args.approvers.split(",") if a])
-    result = guardrails.evaluate(diff, author, body, approvals)
+    result = guardrails.evaluate(diff, author, body, approvals, head_ref=getattr(args, "head_ref", "") or "")
     if args.json:
         _print(result)
     else:
@@ -198,7 +198,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("guard", help="PR guardrails (exit 1 on BLOCK)")
     s.add_argument("--fixture"); s.add_argument("--base", default="origin/main"); s.add_argument("--head", default="HEAD")
-    s.add_argument("--body"); s.add_argument("--body-file"); s.add_argument("--author", default="local")
+    s.add_argument("--body"); s.add_argument("--body-file"); s.add_argument("--author", default="local"); s.add_argument("--head-ref", default="")
     s.add_argument("--approvals"); s.add_argument("--approvers", help="comma-separated logins that approved; mapped via config/teams.json")
     s.add_argument("--json", action="store_true"); s.add_argument("--summary")
     s.set_defaults(func=cmd_guard)

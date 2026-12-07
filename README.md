@@ -83,7 +83,16 @@ for dated evidence. In summary, on 7 December 2026:
   read-only query key. The tool's input is `query_variants`.
 - **Scoped knowledge base:** with `-Scope engineering-all` the restricted fraud and
   payments pages are absent, so a shared agent credential cannot surface them.
-- Repository, CI, spec-to-issues, seeded PR and cloud agent results are recorded in the log.
+- **Spec → issues:** the `spec-to-issues` workflow created issues #1–#5 as `github-actions`.
+- **Seeded bad PR (#7):** `pr-guardrails` blocked it with the same seven findings as offline;
+  CI's exact-cents test and the GitGuardian app also failed it.
+- **Cloud agent (PR #8):** `gh agent-task create --custom-agent implementer` ran the
+  `implementer` agent, which delegated to the `architecture-advocate` sub-agent, ran the
+  code graph, knowledge, memory and guardrail commands, and opened a draft PR that passed
+  `pr-guardrails`. Its CI waited for a human to approve workflow runs.
+- **Not as designed:** the `control-tower` MCP server declared in the agent profile's
+  `mcp-servers` did not start in that session; the agent used the CLI equivalents. Configure
+  repository MCP settings for reliable loading.
 
 ## Honesty notes
 
@@ -109,6 +118,10 @@ for dated evidence. In summary, on 7 December 2026:
   demo native automations.
 - **Preview features:** agent tasks API, `gh agent-task`, issue-assignment parameters,
   Foundry IQ `2026-11-01-preview`, audit log streaming. Expect change.
+- **Agent PRs can be authored as a person.** Sessions started with `gh agent-task create`
+  open PRs authored by the initiating user. The guardrails also treat a `copilot/` branch
+  or the Copilot PR marker as agent-authored.
+- **`gh agent-task` needs an OAuth login.** A `GH_TOKEN` PAT in the environment makes it fail.
 - **No merge, approval or deployment is automated.** The deployment step is described,
   not run.
 - **Cost.** Cloud agent sessions consume AI credits and Actions minutes. The Foundry IQ

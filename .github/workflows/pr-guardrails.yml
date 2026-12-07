@@ -53,7 +53,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: >-
-          python -m control_tower guard --base "$BASE_SHA" --head "$HEAD_SHA"
+          python -m control_tower guard --base "$BASE_SHA" --head "$HEAD_SHA" --head-ref "$HEAD_REF"
           --author "$AUTHOR" --approvers "$APPROVERS" --body-file "$RUNNER_TEMP/body.md"
           --summary "$GITHUB_STEP_SUMMARY"

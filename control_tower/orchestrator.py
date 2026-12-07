@@ -62,7 +62,7 @@ def plan_dispatch(initiator: str, repo: str, done: set[str] | None = None, in_fl
             actions.append({"task": task.task_id, "kind": "assign-issue",
                             "request": assignment_request(repo, 0, task)})
     return {"initiator": initiator, "repo": repo, "identity": identity, "concurrency_limit": limit,
-            "dispatch": actions, "skipped_blocked": sorted(
+            "dispatch": actions, "not_dispatched_now": sorted(
                 t.task_id for t in load_spec()[1] if t.task_id not in {a["task"] for a in actions}
                 and t.task_id not in (done or set()))}
 
