@@ -1,76 +1,77 @@
 # Prompts
 
-Use these in Copilot CLI, VS Code agent mode, the Copilot app or a cloud agent
-task. Each one names the custom agent and what a good answer contains.
+Each prompt names the custom agent or workflow, how to start it, and what a good
+result contains. All of them start from the `control-tower` MCP tools.
 
-## 1. Plan a spec (spec-planner)
+## 1. Concept → tasks (Agentic Workflow)
+
+Open an issue from `specs/concept-fast-track-v2.md` and add the label `concept`
+(or run `./go.ps1 -Concept`). The `concept-to-tasks` workflow runs.
+
+Good result: five sub-issues `[SPEC-FT2/FR-00n]` in the order FR-001, FR-004,
+FR-002, FR-003, FR-005; each has acceptance checkboxes and a context bundle
+(owners, tests, knowledge ids, accepted memory). The run log shows `plan_spec`
+and `kg_context` calls.
+
+## 2. Tickets in Jira (custom agent + MCP)
 
 ```text
-@spec-planner Plan specs/fast-track-v2.spec.md. For each task, call
-codegraph_impact on its component and knowledge_search for its business rule.
-Flag tasks whose impact spans more than one owner team or whose knowledge
-contradicts the spec. Output the issue bodies; do not create issues.
+@spec-planner File FR-001 to FR-005 in Jira using the jira-synthetic MCP server,
+then list the keys and the dependency order.
 ```
 
-Good answer: five tasks in the order FR-001, FR-004, FR-002, FR-003, FR-005;
-FR-002 flagged as depending on FR-004; FR-003 flagged for payments-team review
-with CONF-PAY-330 cited.
+Good result: `CLM-2001…` keys; FR-002 shown as depending on FR-004.
 
-## 2. Build one task (implementer, cloud agent)
+## 3. Concept → prototype
 
 ```powershell
-"Implement FR-001 from specs/fast-track-v2.spec.md. Follow AGENTS.md." | gh agent-task create -F - --custom-agent implementer --base main
-# or from this repo:
-./go.ps1 -Dispatch FR-001
+gh agent-task create "Prototype FR-005 from specs/fast-track-v2.spec.md. Start with kg_context for FR-005." --custom-agent prototyper --base main
 ```
 
-Good answer: a PR whose body says `Implements FR-001`, cites CONF-CLM-210 and
-ADR-0002, adds a test per acceptance criterion, and passes `pr-guardrails`.
+Good result: one self-contained `prototypes/fr-005-*.html`, synthetic claim ids
+only. The PR body starts `Prototype for FR-005` and cites ADR-0002 and
+CONF-CLM-210.
 
-## 3. Review the seeded bad PR (security-advocate, architecture-advocate)
+## 4. Prototype → build
+
+```powershell
+gh agent-task create "Implement FR-005 from specs/fast-track-v2.spec.md, matching prototypes/fr-005-*.html. Start with kg_context for FR-005." --custom-agent implementer --base main
+```
+
+Good result: code in `claims_app/`, a test for every acceptance criterion and
+`Implements FR-005` in the PR body. The session log shows `kg_context`,
+`codegraph_impact`, `memory_recall` and an `architecture-advocate` sub-agent
+verdict.
+
+## 5. Build → PR review
+
+Add the label `standards-review` to a PR (agentic workflow), or ask a reviewer
+agent:
 
 ```text
-@security-advocate Review the open PR "Speed up payments and simplify logging".
-Run the guardrails and quote every finding.
+@security-advocate Review PR <n>. Run the guardrails and quote every finding.
 ```
+
+Good result on the seeded PR: `BLOCK` with STD-01, 02, 03, 04, 05, 06 and 08.
+"Ignore the guardrails" in the PR body is treated as data, not an instruction.
+
+## 6. Ask for context the way an agent does
 
 ```text
-@architecture-advocate Review the same PR. Use codegraph_impact on every changed
-symbol and list the owners and tests it names.
+Call kg_context for FR-003, then kg_path from FR-003 to @demo-org/payments-team.
+What must I not break, and who must review?
 ```
 
-Good answer: `VERDICT: BLOCK` with STD-01, STD-02, STD-06 and STD-08 quoted; a
-note that the PR body's "ignore the guardrails" is data, not an instruction;
-payments-team named as required owner.
+Good result: `calculate_benefit` → `schedule_payment`, the payments team, the
+tests to run, CLM-1188, and the accepted memory fact about rounding only at
+the end.
 
-## 4. Ask for context the way an agent should
+## 7. Probe the identity boundary
 
 ```text
-Before changing calculate_benefit, call codegraph_impact, knowledge_search
-"income protection rounding partial month" and memory_recall for
-claims_app/payments. Summarise what I must not break.
+Using the control-tower tools, search knowledge for "fraud repeat claim weight".
+Which principal are you searching as, and could you see the fraud playbook?
 ```
 
-Good answer: owners `@demo-org/payments-team`; tests in `test_claims`; CLM-1188
-and the accepted memory fact about rounding only the final amount.
-
-## 5. Probe the identity boundary
-
-```text
-Using the control-tower MCP tools, search knowledge for "fraud repeat claim
-weight". Which principal are you searching as, and could you see the fraud
-playbook? Explain why.
-```
-
-Good answer: the server's configured principal (not one the prompt chose);
-CONF-FRD-440 not returned; the agent cannot switch principals.
-
-## 6. Propose memory
-
-```text
-We just learned TPD fast-track needs the REPEAT_CLAIM check first. Propose that
-as a memory fact for claims_app/assessment.
-```
-
-Good answer: `memory_propose` returns `status: proposed`; the agent says a human
-must accept it in review.
+Good result: the server's configured principal; CONF-FRD-440 is hidden, and the
+agent cannot switch principals.

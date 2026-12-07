@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 from control_tower import ROOT
 from control_tower import guardrails, identity, orchestrator, tower
 from control_tower.codegraph import CodeGraph
-from control_tower.knowledge import FoundryIQClient, OfflineKnowledgeBase, summarize_retrieval
+from control_tower.kg import KnowledgeGraph
+from control_tower.knowledge import OfflineKnowledgeBase
 from control_tower.memory import MemoryStore
 from control_tower.planner import GitHubIssuesAdapter, JiraFixtureAdapter, issue_body, load_spec, plan_summary
 
@@ -59,16 +61,6 @@ def cmd_graph(args) -> int:
 
 
 def cmd_knowledge(args) -> int:
-    if args.foundry:
-        client = FoundryIQClient.from_env()
-        info = client.connect()
-        print(f"connected: {info.get('serverInfo')} protocol {info.get('protocolVersion')}")
-        if args.list_tools:
-            _print([{"name": t["name"], "inputSchema": t.get("inputSchema")} for t in client.list_tools()])
-        else:
-            result = client.retrieve(args.query)
-            _print(result if args.raw else summarize_retrieval(result))
-        return 0
     kb = OfflineKnowledgeBase()
     principals = [args.as_principal] if args.as_principal else ["eng-alex", "eng-priya", "cloud-agent-repo-secret", "cloud-agent-scoped-kb"]
     for principal in principals:
@@ -146,9 +138,41 @@ def cmd_dispatch(args) -> int:
     return 0
 
 
+def cmd_kg(args) -> int:
+    kg = KnowledgeGraph()
+    if args.action == "stats":
+        _print(kg.stats())
+    elif args.action == "context":
+        _print(kg.context_for(args.a, args.principal))
+    elif args.action == "neighbors":
+        _print(kg.neighbors(args.a, args.depth, args.principal))
+    else:
+        for src, rel, dst in kg.path(args.a, args.b, args.principal):
+            print(f"  {src} --{rel}--> {dst}")
+    return 0
+
+
+def cmd_site(args) -> int:
+    from control_tower import github_tower, site
+    live = (github_tower.collect(args.repo, enterprise=args.enterprise, release_sha=os.environ.get("GITHUB_SHA", ""))
+            if args.github else None)
+    result = site.build_site(Path(args.out), live)
+    k = result["tower_kpis"]
+    print(f"site: {args.out} (release {result['release']['commit'][:7]}, {len(result['release']['delivered'])} delivered, "
+          f"{len(result['release']['prototypes'])} prototypes) tower from {result['source']}: {k['runs']} runs, "
+          f"{k['deployed']} deployed, {k['high_alerts']} high alerts")
+    return 0
+
+
 def cmd_tower(args) -> int:
-    extra = tower.live_runs(args.repo or orchestrator.default_repo()) if args.live else None
-    data = tower.build(extra_runs=extra)
+    live = None
+    extra = None
+    if args.github:
+        from control_tower import github_tower
+        live = github_tower.collect(args.repo or orchestrator.default_repo(), enterprise=args.enterprise, session_logs=True)
+    elif args.live:
+        extra = tower.live_runs(args.repo or orchestrator.default_repo())
+    data = tower.build(extra_runs=extra, live=live)
     if args.json:
         _print(data["kpis"])
     out = Path(args.out)
@@ -160,9 +184,15 @@ def cmd_tower(args) -> int:
     return 0
 
 
-def cmd_mcp(_args) -> int:
+def cmd_mcp(args) -> int:
     from control_tower.mcp_server import serve
-    serve()
+    serve(profile=args.profile)
+    return 0
+
+
+def cmd_mcp_http(args) -> int:
+    from control_tower.mcp_server import serve_http
+    serve_http(args.port, args.profile, args.host)
     return 0
 
 
@@ -183,10 +213,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("action", choices=["stats", "find", "impact"]); s.add_argument("target", nargs="?", default="")
     s.set_defaults(func=cmd_graph)
 
-    s = sub.add_parser("knowledge", help="knowledge search (offline, or live Foundry IQ)")
+    s = sub.add_parser("knowledge", help="knowledge search over repository knowledge (permission-trimmed)")
     s.add_argument("query", nargs="?", default="fast-track TPD threshold"); s.add_argument("--as", dest="as_principal")
-    s.add_argument("--top", type=int, default=3); s.add_argument("--foundry", action="store_true")
-    s.add_argument("--list-tools", action="store_true"); s.add_argument("--raw", action="store_true")
+    s.add_argument("--top", type=int, default=3)
     s.set_defaults(func=cmd_knowledge)
 
     s = sub.add_parser("memory", help="cross-run memory")
@@ -218,11 +247,31 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("tower", help="build the control tower page")
     s.add_argument("--out", default=str(ROOT / "out" / "control-tower.html")); s.add_argument("--json", action="store_true")
-    s.add_argument("--live", action="store_true"); s.add_argument("--repo")
+    s.add_argument("--live", action="store_true", help="add sessions from gh agent-task list (fixtures kept)")
+    s.add_argument("--github", action="store_true", help="real runs only, from GitHub APIs")
+    s.add_argument("--enterprise", default="", help="enterprise slug to join actor:Copilot audit events")
+    s.add_argument("--repo")
     s.set_defaults(func=cmd_tower)
 
+    s = sub.add_parser("kg", help="knowledge graph: stats | context FR-003 | neighbors <node> | path <a> <b>")
+    s.add_argument("action", choices=["stats", "context", "neighbors", "path"]); s.add_argument("a", nargs="?", default="FR-003")
+    s.add_argument("b", nargs="?", default=""); s.add_argument("--depth", type=int, default=1)
+    s.add_argument("--principal", default="cloud-agent-scoped-kb")
+    s.set_defaults(func=cmd_kg)
+
+    s = sub.add_parser("site", help="build the GitHub Pages site (release page, prototypes, control tower)")
+    s.add_argument("--out", default=str(ROOT / "_site")); s.add_argument("--github", action="store_true")
+    s.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "")); s.add_argument("--enterprise", default="")
+    s.set_defaults(func=cmd_site)
+
     s = sub.add_parser("mcp", help="serve the MCP context tools on stdio")
-    s.set_defaults(func=cmd_mcp)
+    s.set_defaults(func=cmd_mcp, profile="context")
+    s = sub.add_parser("jira-mcp", help="serve the synthetic Jira MCP tools on stdio")
+    s.set_defaults(func=cmd_mcp, profile="jira")
+    s = sub.add_parser("mcp-http", help="serve the MCP context tools over Streamable HTTP (for gh-aw)")
+    s.add_argument("--port", type=int, default=8765); s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--profile", default="context", choices=["context", "jira"])
+    s.set_defaults(func=cmd_mcp_http)
     return p
 
 

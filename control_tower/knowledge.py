@@ -1,18 +1,15 @@
-"""Shared knowledge layer: offline synthetic corpus, or a live Foundry IQ knowledge base over MCP.
+"""Repository knowledge: synthetic Confluence pages, Jira issues and ADRs kept in git.
 
-Offline mode models what matters for the identity discussion: every document
-carries `allowed_groups`, and retrieval is trimmed to the caller's groups.
-A GitHub cloud agent calls MCP servers with a stored repository secret, so it
-retrieves as a *service* identity, not as the engineer who started the run.
+Every document carries `allowed_groups`, and retrieval is trimmed to the caller's
+groups. A cloud agent calls MCP servers with a configured service identity, not
+as the engineer who started the run, so the server decides the principal.
 """
 
 from __future__ import annotations
 
 import json
 import math
-import os
 import re
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,7 +17,6 @@ from control_tower import ROOT
 
 TOKEN = re.compile(r"[a-z0-9]+")
 STOP = {"the", "and", "for", "are", "with", "from", "that", "this", "into", "only", "when", "what", "which", "does", "how"}
-FOUNDRY_IQ_API_VERSION = "2026-11-01-preview"
 
 
 @dataclass
@@ -122,102 +118,3 @@ class OfflineKnowledgeBase:
                 for s, d in scored[:top]
             ],
         }
-
-
-class FoundryIQClient:
-    """Minimal MCP Streamable HTTP client for a Foundry IQ knowledge base endpoint.
-
-    Auth: `FOUNDRY_IQ_API_KEY` (api-key header, dev only) or `FOUNDRY_IQ_BEARER`
-    (Entra token for https://search.azure.com/.default with Search Index Data Reader).
-    `FOUNDRY_IQ_USER_TOKEN` is sent as x-ms-query-source-authorization when present;
-    without it, permission-enabled sources return results unfiltered.
-    """
-
-    def __init__(self, endpoint: str, knowledge_base: str, api_key: str = "", bearer: str = "", user_token: str = "",
-                 api_version: str = FOUNDRY_IQ_API_VERSION, opener=urllib.request.urlopen):
-        self.url = f"{endpoint.rstrip('/')}/knowledgebases/{knowledge_base}/mcp?api-version={api_version}"
-        self.headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
-        if api_key:
-            self.headers["api-key"] = api_key
-        if bearer:
-            self.headers["Authorization"] = f"Bearer {bearer}"
-        if user_token:
-            self.headers["x-ms-query-source-authorization"] = user_token
-        self.opener = opener
-        self.session_id = ""
-        self._next = 0
-
-    @classmethod
-    def from_env(cls) -> "FoundryIQClient":
-        endpoint = os.environ.get("FOUNDRY_IQ_ENDPOINT", "")
-        kb = os.environ.get("FOUNDRY_IQ_KB", "")
-        if not endpoint or not kb:
-            raise RuntimeError("set FOUNDRY_IQ_ENDPOINT and FOUNDRY_IQ_KB (see infra/foundry-iq/README.md)")
-        return cls(endpoint, kb, os.environ.get("FOUNDRY_IQ_API_KEY", ""), os.environ.get("FOUNDRY_IQ_BEARER", ""),
-                   os.environ.get("FOUNDRY_IQ_USER_TOKEN", ""))
-
-    def _rpc(self, method: str, params: dict | None = None, notify: bool = False) -> dict:
-        message: dict = {"jsonrpc": "2.0", "method": method}
-        if params is not None:
-            message["params"] = params
-        if not notify:
-            self._next += 1
-            message["id"] = self._next
-        headers = dict(self.headers)
-        if self.session_id:
-            headers["Mcp-Session-Id"] = self.session_id
-        request = urllib.request.Request(self.url, json.dumps(message).encode(), headers, method="POST")
-        with self.opener(request, timeout=60) as response:
-            self.session_id = response.headers.get("Mcp-Session-Id", self.session_id) or ""
-            body = response.read().decode("utf-8")
-            content_type = response.headers.get("Content-Type", "")
-        if notify or not body.strip():
-            return {}
-        payload = parse_mcp_body(body, content_type)
-        if "error" in payload:
-            raise RuntimeError(f"MCP error from Foundry IQ: {payload['error']}")
-        return payload.get("result", {})
-
-    def connect(self) -> dict:
-        result = self._rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                          "clientInfo": {"name": "control-tower", "version": "0.1.0"}})
-        self._rpc("notifications/initialized", notify=True)
-        return result
-
-    def list_tools(self) -> list[dict]:
-        return self._rpc("tools/list", {}).get("tools", [])
-
-    def retrieve(self, query: str, tool: str = "knowledge_base_retrieve") -> dict:
-        tools = {t["name"]: t for t in self.list_tools()}
-        if tool not in tools:
-            raise RuntimeError(f"{tool} not offered; tools: {sorted(tools)}")
-        props = tools[tool].get("inputSchema", {}).get("properties", {})
-        arg = next((name for name in ("query_variants", "query", "queries", "request", "input") if name in props), None)
-        if arg is None:
-            raise RuntimeError(f"unrecognised {tool} input schema: {sorted(props)}")
-        value = [query] if props[arg].get("type") == "array" else query
-        return self._rpc("tools/call", {"name": tool, "arguments": {arg: value}})
-
-
-def summarize_retrieval(result: dict) -> list[dict]:
-    """Compact view of a knowledge_base_retrieve result: one row per cited source document."""
-    rows = []
-    for item in result.get("content", []):
-        text = item.get("text", "")
-        if not text.startswith("{"):
-            continue
-        data = json.loads(text).get("sourceData", {})
-        if data:
-            rows.append({"doc_id": data.get("doc_id"), "title": data.get("title"), "source": data.get("source"),
-                         "allowed_groups": data.get("allowed_groups"), "snippet": (data.get("content") or "")[:200]})
-    return rows
-
-
-def parse_mcp_body(body: str, content_type: str) -> dict:
-    if "text/event-stream" in content_type or body.lstrip().startswith(("event:", "data:")):
-        data = [line[5:].strip() for line in body.splitlines() if line.startswith("data:")]
-        for chunk in reversed(data):
-            if chunk:
-                return json.loads(chunk)
-        return {}
-    return json.loads(body)

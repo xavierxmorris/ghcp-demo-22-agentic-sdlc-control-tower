@@ -17,7 +17,7 @@ WORKFLOW = "GitHub Actions GITHUB_TOKEN"
 COPILOT = "Copilot identity (shared automation / cloud agent)"
 REPO_SECRET = "repository Agents secret (COPILOT_MCP_*)"
 HUMAN = "named human reviewer"
-ENTRA_USER = "engineer's Entra token (on-behalf-of)"
+ENTRA_USER = "engineer's own token (on-behalf-of)"
 
 
 @dataclass(frozen=True)
@@ -48,15 +48,20 @@ RULES: tuple[Rule, ...] = (
          "Repository MCP config injects COPILOT_MCP_* secrets as env vars or static headers. Remote servers that need "
          "OAuth are not supported, so the engineer's own token does not flow to the server.",
          "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers"),
-    Rule("foundry_iq_per_user_trimming", (ENTRA_USER,), (REPO_SECRET,),
-         "Permission trimming needs the user's token in x-ms-query-source-authorization; 'without the token, "
-         "permission-enabled sources return results unfiltered.' A static repository secret cannot carry it.",
-         "https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/foundry-iq-connect"),
+    Rule("knowledge_per_user_trimming", (ENTRA_USER,), (REPO_SECRET,),
+         "Per-user permission trimming needs the engineer's own token at the knowledge service. A cloud agent's MCP "
+         "server receives a stored COPILOT_MCP_* secret instead, so scope what the server can see.",
+         "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers"),
+    Rule("run_agentic_workflow", (WORKFLOW,), (),
+         "GitHub Agentic Workflows run in Actions; with 'copilot-requests: write' the Actions token pays for Copilot "
+         "inference through the organisation. Writes go through declared safe outputs, not the agent.",
+         "https://github.github.com/gh-aw/reference/auth/"),
     Rule("merge_pull_request", (HUMAN,), (COPILOT, APP, WORKFLOW),
          "Agents open pull requests; rulesets require a human approval and passing gates before merge.",
          "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets"),
-    Rule("deploy_to_environment", (HUMAN,), (COPILOT,),
-         "Deployment environments with required reviewers keep the release decision with a person.",
+    Rule("deploy_to_environment", (HUMAN,), (COPILOT, WORKFLOW),
+         "The github-pages environment requires a named reviewer before the deploy job runs. Required reviewers need a "
+         "public repository or GitHub Enterprise for private repositories.",
          "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments"),
 )
 

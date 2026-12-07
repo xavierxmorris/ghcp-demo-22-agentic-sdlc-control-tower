@@ -1,139 +1,122 @@
-# ghcp-demo-22 — Agentic SDLC control tower
+# ghcp-demo-22 — Agentic SDLC on GitHub: concept → tasks → prototype → build → PR → deployment, with a control tower
 
-A runnable reference for **orchestrating GitHub Copilot cloud agents with
-governance**: a spec becomes tickets, tickets become cloud agent sessions, a
-harness of standards and specialist agents shapes every pull request, MCP tools
-give agents a code graph, a knowledge layer and memory, and a control tower
-joins agent runs, identities, gates and audit events.
+A runnable, customer-neutral reference for an **end-to-end agentic SDLC that runs
+entirely on GitHub and GitHub Copilot**. One synthetic life-insurance claims
+feature (Fast-track claims v2) goes from a concept issue to production:
 
-Everything runs **offline** on a synthetic life-insurance claims service
-(Python 3.11+, standard library only). **Live** paths are opt-in: real GitHub
-issues, a seeded bad PR, a real cloud agent session, and a real
-**Foundry IQ** knowledge base queried over MCP.
+1. An **Agentic Workflow** (gh-aw) breaks the concept into agent-ready sub-issues (Jira via MCP as an option).
+2. A **`prototyper` custom agent** builds a clickable HTML prototype.
+3. An **`implementer` custom agent** builds it, then delegates review to specialist sub-agents.
+4. **Guardrails**, a **standards-review Agentic Workflow** and owner routing gate the PR (a seeded bad PR is blocked).
+5. A human merges; the **`github-pages` environment** waits for a required reviewer before deploying.
+6. A **control tower** gives a data view over each agent run: session, custom agent, MCP servers, requirement, knowledge cited, gates, deployment and audit events.
+7. **Context engineering at every step**: a repository **knowledge graph**, a **code graph** and **reviewed memory**, served to every agent through MCP.
 
-> Positioning: GitHub is the runtime and system of record for coding agents.
-> Foundry IQ is used for one thing only — a shared knowledge layer that agents
-> query over MCP. The demo does not force the two platforms together.
+Offline paths run on Python 3.11+ with the standard library only. Live paths use
+real GitHub issues, cloud agent sessions, Agentic Workflows, Actions and Pages.
 
-## The 60-minute session this supports
-
-| Minutes | Segment | Run | What it proves |
-| --- | --- | --- | --- |
-| 0–8 | Target architecture | `./go.ps1 -Segment 1`, [ARCHITECTURE](docs/ARCHITECTURE.md) | Who owns what: GitHub runtime + governance, knowledge over MCP, Entra identity |
-| 8–20 | Spec → issues → cloud agent | `-Segment 2`, `-PublishIssues`, `-Dispatch FR-001` | Dependency-ordered, agent-ready tickets; triggered, scheduled and desktop starts |
-| 20–32 | Harness | `-Segment 3`, `-SeedPr bad` | `AGENTS.md` + four custom agents + guardrails block a seeded bad PR |
-| 32–42 | Identity + orchestration | `-Segment 5` | Which identity each operation needs; why installation tokens cannot start agents |
-| 42–52 | Control tower | `-Segment 6`, AI Controls, audit log | Runs × identity × gates × `agent_session_id` audit events, with alerts |
-| 52–60 | Knowledge layer | `-Segment 4`, `-Foundry` | Code graph, memory and a Foundry IQ knowledge base over MCP; the permission-trimming limit |
-
-Click-by-click steps, fallbacks and pre-flight checks: **[RUN-SHEET.md](RUN-SHEET.md)**.
-Prompts for Copilot: **[PROMPTS.md](PROMPTS.md)**.
+| Start here | |
+| --- | --- |
+| Run sheet (40–45 min, click by click) | [RUN-SHEET.md](RUN-SHEET.md) |
+| Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Starting agents from other systems | [docs/ORCHESTRATION-OPTIONS.md](docs/ORCHESTRATION-OPTIONS.md) |
+| Prompts | [PROMPTS.md](PROMPTS.md) |
+| Sources (dated) | [docs/SOURCES.md](docs/SOURCES.md) |
+| Evidence | [iteration/](iteration/) |
 
 ## Quick start
 
 ```powershell
-./go.ps1 -Check            # tests, repo contract, control tower build
-./go.ps1                   # all six segments with presenter notes; opens the control tower
-./go.ps1 -Segment 3 -Manual
-python -m control_tower --help
+./go.ps1 -Check              # tests, repo contract, site build (offline)
+./go.ps1                     # seven segments with presenter notes (offline)
+./go.ps1 -Segment 6          # the control tower page
+python -m control_tower kg context FR-003     # what an agent loads first
 ```
+
+Live switches (they act on `-Repo`, default this checkout's GitHub repo):
+`-Concept`, `-Prototype FR-005`, `-Build FR-005`, `-SeedPr bad|good`, `-Approve`,
+`-Segment 6 -LiveTower`, `-ResetLive`. Clear `GH_TOKEN` first: `gh agent-task`
+needs your OAuth login.
 
 ## What is in the box
 
 | Path | Purpose |
 | --- | --- |
-| `claims_app/` | Synthetic claims service the agents work on (intake, assessment, fraud, payments, audit) |
-| `specs/fast-track-v2.spec.md` | Feature spec with five requirements, dependencies, risk and acceptance criteria |
-| `control_tower/planner.py` | Spec → ordered tasks → GitHub issues (live, idempotent) or Jira v3 payloads (synthetic, ADF) |
-| `control_tower/codegraph.py` | AST code graph: symbols, call graph, ownership, linked tests, blast radius |
-| `control_tower/memory.py` | Cross-run memory: agents propose, humans accept; secrets and personal data refused |
-| `control_tower/knowledge.py` | Offline knowledge search with group trimming; Foundry IQ MCP client |
-| `control_tower/mcp_server.py` | Stdio MCP server exposing the context tools to Copilot |
-| `control_tower/guardrails.py` | STD-01…08 checks on a diff + PR metadata; same code offline and in Actions |
-| `control_tower/identity.py` | Operation → allowed identity matrix with sources |
-| `control_tower/orchestrator.py` | Desktop (`gh agent-task create`), issue-label and scheduled dispatch with dependency and concurrency control |
-| `control_tower/tower.py` | Control tower page: runs, gates, identity, audit join, context, plan |
-| `AGENTS.md`, `.github/agents/` | Harness contract and four custom agents (each declares the MCP server in `mcp-servers`) |
-| `.github/workflows/` | `ci`, `pr-guardrails`, `spec-to-issues`, `issue-to-agent`, `scheduled-dispatch`, `copilot-setup-steps` |
-| `knowledge/`, `docs/adr/` | Synthetic Confluence pages, Jira issues and ADRs with `allowed_groups` |
-| `infra/foundry-iq/` | Free-tier Foundry IQ knowledge base over the corpus (no model needed) |
-| `fixtures/` | Seeded bad and good PRs, synthetic runs and an `actor:Copilot` audit excerpt |
+| `specs/` | Concept text and SPEC-FT2 (FR-001…005 with dependencies, risk, acceptance) |
+| `claims_app/` | Synthetic claims service the agents change |
+| `.github/workflows/concept-to-tasks.md` | Agentic Workflow: concept → sub-issues (safe outputs) |
+| `.github/workflows/standards-review.md` | Agentic Workflow: shared PR review pattern |
+| `.github/agents/` | `spec-planner`, `prototyper`, `implementer`, `architecture-advocate`, `security-advocate` |
+| `AGENTS.md`, `pr-guardrails.yml` | Harness contract (STD-01…08) and its deterministic gate |
+| `deploy.yml` | Tests → build → `github-pages` environment (required reviewer) → Pages |
+| `invoke-agent.yml` | Start agent work from a label, `workflow_dispatch` or `repository_dispatch` |
+| `control_tower/kg.py` | Knowledge graph over spec, ADRs, Confluence/Jira exports, code, owners, tests, memory |
+| `control_tower/codegraph.py`, `memory.py` | Code graph; memory that agents propose and humans accept |
+| `control_tower/mcp_server.py` | `control-tower` and `jira-synthetic` MCP servers (stdio + HTTP for gh-aw) |
+| `control_tower/github_tower.py`, `tower.py`, `site.py` | Control tower from GitHub APIs (+ enterprise audit log) and the Pages site |
+| `copilot-setup-steps.yml` | Installs the MCP launchers that cloud agent sessions start |
+| `docs/mcp/repo-mcp-config.json` | Repository MCP settings (Settings → Copilot → MCP servers) |
 
-## Live paths (opt-in)
+## Setting it up in your own repository
 
-| Live path | Setup | Command |
-| --- | --- | --- |
-| Spec → GitHub issues | `gh auth login`; or run the `spec-to-issues` workflow with `live: true` | `./go.ps1 -PublishIssues` |
-| Seeded bad / good PR | Clean tree on `main`, push access | `./go.ps1 -SeedPr bad` then watch **pr-guardrails** |
-| Desktop → cloud agent | Copilot plan with cloud agent enabled; uses AI credits | `./go.ps1 -Dispatch FR-001` |
-| Label → cloud agent | Environment `agent-dispatch` with secret `COPILOT_USER_TOKEN` (fine-grained user token: actions, contents, issues, pull requests RW; metadata R) and variable `AGENT_DISPATCH_ENABLED=true` | add label `dispatch-agent` to a task issue |
-| Scheduled fan-out | Same environment; or a native **automation** in a private/internal copy | `scheduled-dispatch` workflow |
-| MCP for cloud agent | Custom agents already declare `control-tower`; for all sessions paste [docs/mcp/repo-mcp-config.json](docs/mcp/repo-mcp-config.json) in **Settings → Copilot → MCP servers** | — |
-| Foundry IQ | `az login`; free tier, Australia East by default | `./infra/foundry-iq/deploy.ps1`, then `./go.ps1 -Foundry` |
-| Real sessions in the tower | `gh` login that started sessions | `./go.ps1 -Segment 6 -LiveTower` |
-| Reset | — | `./go.ps1 -ResetLive`; `./infra/foundry-iq/deploy.ps1 -Teardown` |
+1. **Pages:** Settings → Pages → Source: **GitHub Actions**.
+2. **Gate:** Settings → Environments → `github-pages` → **Required reviewers**. On
+   private repositories this needs GitHub Enterprise; public repositories work on any plan.
+3. **MCP for every session:** paste `docs/mcp/repo-mcp-config.json` into
+   Settings → Copilot → MCP servers. Custom agents also declare it in their profiles.
+4. **Agentic Workflows:** in an organisation repository with organisation-billed
+   Copilot, `copilot-requests: write` is enough. In a personal repository, remove
+   that permission, set `COPILOT_GITHUB_TOKEN` (`gh aw secrets set`) and run `gh aw compile`.
+5. **Labels:** `./go.ps1 -Concept` creates `concept` and `agent-ready`.
 
 ## What is verified live
 
-See [iteration/2026-12-07-verification-log.md](iteration/2026-12-07-verification-log.md)
-for dated evidence. In summary, on 7 December 2026:
+Observed on 7–8 December 2026; see [iteration/](iteration/):
 
-- **Foundry IQ over MCP:** free-tier knowledge base created by `infra/foundry-iq/deploy.ps1`;
-  `initialize`, `tools/list` and `knowledge_base_retrieve` answered with citations, using a
-  read-only query key. The tool's input is `query_variants`.
-- **Scoped knowledge base:** with `-Scope engineering-all` the restricted fraud and
-  payments pages are absent, so a shared agent credential cannot surface them.
-- **Spec → issues:** the `spec-to-issues` workflow created issues #1–#5 as `github-actions`.
-- **Seeded bad PR (#7):** `pr-guardrails` blocked it with the same seven findings as offline;
-  CI's exact-cents test and the GitGuardian app also failed it.
-- **Cloud agent (PR #8):** `gh agent-task create --custom-agent implementer` ran the
-  `implementer` agent, which delegated to the `architecture-advocate` sub-agent, ran the
-  code graph, knowledge, memory and guardrail commands, and opened a draft PR that passed
-  `pr-guardrails`. Its CI waited for a human to approve workflow runs.
-- **Not as designed:** the `control-tower` MCP server declared in the agent profile's
-  `mcp-servers` did not start in that session; the agent used the CLI equivalents. Configure
-  repository MCP settings for reliable loading.
+- The concept-to-tasks Agentic Workflow called `plan_spec` and `kg_context` for
+  every requirement through the `control-tower` MCP server. It then created and
+  linked five sub-issues.
+- Desktop-started `prototyper` and `implementer` sessions logged
+  `Start 'control-tower' MCP server` and called `kg_context`, `codegraph_impact`,
+  `memory_recall` and `knowledge_search`. The FR-005 build delegated to the
+  `architecture-advocate` and `security-advocate` sub-agents.
+- `pr-guardrails` passed the agent PRs and blocked the seeded PR on seven rules.
+  CI's exact-cents test also failed it.
+- A merge waited at the `github-pages` environment until a reviewer approved it.
+  The deployed release page showed the agent's change.
+- The live control tower joined enterprise audit events
+  (`agent_session.task_started/finished`) to runs by `agent_session_id`.
 
 ## Honesty notes
 
-- **Synthetic everything.** Claims data, teams (`@demo-org/*`), Confluence pages, Jira
-  issues, agent runs and audit events are invented. Fixture shapes follow the documented
-  GitHub and Jira formats; they are not exports from a real tenant.
-- **Team ownership is modelled.** `config/CODEOWNERS.teams` and `config/teams.json` stand
-  in for real CODEOWNERS and team membership; the real `.github/CODEOWNERS` names only
-  the repository owner. In an organisation, enforce STD-05 with code-owner review in a ruleset.
-- **Guardrails are pattern checks.** They catch the planted violations and similar code;
-  they are not a SAST, secret scanner or DLP product. Pair them with secret scanning
-  push protection, CodeQL and rulesets.
-- **The control tower is a joined view, not a GitHub feature.** GitHub provides AI Controls
-  agent sessions (24 hours), the audit log (`actor:Copilot`, 180 days) and usage metrics.
-  `tower.py` shows how to join them by `agent_session_id`; offline it uses fixtures, and
-  `-LiveTower` adds real sessions from the preview `gh agent-task list`. It does not read
-  the enterprise audit log for you.
-- **Identity does not flow end to end.** A cloud agent calls MCP servers with a stored
-  repository or organisation secret. The engineer's Entra token does not reach Foundry IQ,
-  so per-user trimming does not apply; this repo scopes the knowledge base instead.
-- **Automations need private or internal repositories.** This public repo uses Actions
-  workflows plus a user token for scheduled and triggered starts; run a private copy to
-  demo native automations.
-- **Preview features:** agent tasks API, `gh agent-task`, issue-assignment parameters,
-  Foundry IQ `2026-11-01-preview`, audit log streaming. Expect change.
-- **Agent PRs can be authored as a person.** Sessions started with `gh agent-task create`
-  open PRs authored by the initiating user. The guardrails also treat a `copilot/` branch
-  or the Copilot PR marker as agent-authored.
-- **`gh agent-task` needs an OAuth login.** A `GH_TOKEN` PAT in the environment makes it fail.
-- **No merge, approval or deployment is automated.** The deployment step is described,
-  not run.
-- **Cost.** Cloud agent sessions consume AI credits and Actions minutes. The Foundry IQ
-  path uses the free tier and minimal (model-free) retrieval.
+- **Synthetic data only.** Claims, teams (`@demo-org/*`), Confluence pages, Jira
+  issues, runs and audit fixtures are invented.
+- **GitHub only.** No other cloud is used. The knowledge graph is built from files
+  in git, not a graph database or a live Confluence/Jira connector. Jira is a
+  synthetic MCP server.
+- **Identity does not flow to MCP servers.** Cloud agents call them with a
+  configured service identity. The server, not the prompt, decides what is
+  visible. Per-user trimming is modelled.
+- **The control tower is a joined view, not a GitHub product.** Native pieces: the
+  Agents tab and session logs, AI Controls agent sessions and the audit log. MCP
+  tool-call counts need the presenter's OAuth login (session logs). The Pages build
+  shows which servers each run loaded.
+- **Guardrails are pattern checks.** Pair them with secret scanning, CodeQL and rulesets.
+- **Custom-agent MCP servers need a launcher.** The profile's `python -m …` server
+  did not start in the first live run (7 Dec). Absolute-path launchers installed by
+  `copilot-setup-steps.yml` fixed it (8 Dec).
+- **Automations need private or internal repositories**, and environment required
+  reviewers on private repositories need GitHub Enterprise.
+- **Preview features:** the Agent tasks API and `gh agent-task`, Automations, the
+  cloud-agent configuration API, audit-log streaming and Agentic Workflows.
+- **No agent merges, approves or deploys.**
 
 ## Related demos
 
-[16 agent orchestrator](https://github.com/xavierxmorris/ghcp-demo-16-copilot-agent-migration-orchestrator) (App discovery + managed-user assignment) ·
+[16 agent orchestrator](https://github.com/xavierxmorris/ghcp-demo-16-copilot-agent-migration-orchestrator) ·
 [18 Entra–GitHub identity broker](https://github.com/xavierxmorris/ghcp-demo-18-entra-github-agent-identity) ·
 [19 issue to cloud agent](https://github.com/xavierxmorris/ghcp-demo-19-issue-to-cloud-agent) ·
-[20 governance, usage and security](https://github.com/xavierxmorris/ghcp-demo-20-copilot-governance-usage-security) ·
-[.NET modernization harness](https://github.com/xavierxmorris/dotnet-modernization-harness-demo)
+[20 governance, usage and security](https://github.com/xavierxmorris/ghcp-demo-20-copilot-governance-usage-security)
 
 ## License
 

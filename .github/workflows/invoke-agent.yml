@@ -1,0 +1,65 @@
+name: invoke-agent
+
+# Start Copilot cloud agent work from somewhere other than GitHub:
+#   - label `dispatch-agent` on a task issue          (event in GitHub)
+#   - workflow_dispatch with an issue number          (UI, `gh workflow run`, API)
+#   - repository_dispatch type `start-agent-task`     (any external system: Jira
+#     automation, ServiceNow, a scheduler, another agent platform - via
+#     POST /repos/{owner}/{repo}/dispatches)
+# All three converge on one dependency-checked assignment. Assigning Copilot
+# needs a USER token (installation tokens are rejected), so it lives in the
+# protected `agent-dispatch` environment as COPILOT_USER_TOKEN. Dry-run unless
+# the AGENT_DISPATCH_ENABLED variable is 'true'.
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Task issue number to hand to Copilot"
+        required: true
+        type: number
+  repository_dispatch:
+    types: [start-agent-task]
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: agent-dispatch
+  cancel-in-progress: false
+
+jobs:
+  assign:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.label.name == 'dispatch-agent' && github.event.sender.type == 'User')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: agent-dispatch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+      - name: Resolve the task issue
+        env:
+          FROM_LABEL: ${{ github.event.issue.number }}
+          FROM_INPUT: ${{ inputs.issue }}
+          FROM_DISPATCH: ${{ github.event.client_payload.issue }}
+        run: |
+          issue="${FROM_LABEL:-${FROM_INPUT:-$FROM_DISPATCH}}"
+          case "$issue" in ''|*[!0-9]*) echo "::error::no numeric issue in the event"; exit 1;; esac
+          echo "ISSUE=$issue" >> "$GITHUB_ENV"
+          echo "Source: $GITHUB_EVENT_NAME -> issue #$issue" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Assign to Copilot with the dispatch user's token
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_USER_TOKEN || github.token }}
+          ENABLED: ${{ vars.AGENT_DISPATCH_ENABLED == 'true' && secrets.COPILOT_USER_TOKEN != '' }}
+        run: |
+          if [ "$ENABLED" = "true" ]; then flag="--live"; else flag=""; echo "dry-run: set AGENT_DISPATCH_ENABLED and COPILOT_USER_TOKEN to assign"; fi
+          python -m control_tower dispatch --repo "$GITHUB_REPOSITORY" --issue "$ISSUE" $flag | tee -a "$GITHUB_STEP_SUMMARY"

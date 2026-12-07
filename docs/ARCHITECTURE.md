@@ -1,90 +1,81 @@
-# Architecture: a target agentic SDLC on GitHub
+# Architecture: an agentic SDLC that runs entirely on GitHub
 
-This is a reference shape, not a product. Each box names the asset in this repo
-that demonstrates it and whether that part runs offline, live, or is described only.
+One claims scenario (fast-track claims v2) moves from concept to production,
+with every step running on GitHub and GitHub Copilot. Context engineering is not
+a separate stage; the same knowledge graph, code graph and memory are used at
+every step.
 
 ```mermaid
 flowchart LR
-  subgraph Identity["Identity plane (Entra ID)"]
-    ENG[Engineer<br/>delegated user]
-    WL[Workload identity<br/>automation / broker]
+  subgraph Plan["1 Concept → tasks → tickets"]
+    C[Concept issue<br/>label: concept] --> AW[Agentic workflow<br/>concept-to-tasks.md]
+    AW --> I[Sub-issues FR-001…005<br/>agent-ready]
+    SP[spec-planner custom agent] -.-> J[Jira via MCP<br/>synthetic project]
   end
-  subgraph Plan["Concept → tasks"]
-    SPEC[specs/*.spec.md] --> PLAN[control_tower plan]
-    PLAN --> GHI[GitHub Issues<br/>spec-to-issues.yml]
-    PLAN --> JIRA[Jira adapter<br/>synthetic fixture]
+  subgraph Build["2-4 Prototype → build → PR"]
+    I --> P[prototyper agent<br/>prototypes/*.html]
+    P --> M[implementer agent<br/>code + tests]
+    M --> PR[Pull request]
+    PR --> G[pr-guardrails + CI<br/>standards-review agentic workflow<br/>owner review]
   end
-  subgraph Run["GitHub: agent runtime + system of record"]
-    GHI --> DISP{Start work}
-    DISP -->|engineer desktop<br/>gh agent-task create| CCA[Copilot cloud agent<br/>custom agents]
-    DISP -->|label / schedule<br/>issue-to-agent, scheduled-dispatch| CCA
-    DISP -->|native automation<br/>private/internal repos| CCA
-    JIRA -.->|GitHub Copilot for Jira| CCA
-    CCA --> PR[Pull request]
-    PR --> GATES[CI + pr-guardrails<br/>owner review, rulesets]
-    GATES --> HUMAN[Human merge]
-    HUMAN --> DEPLOY[Environment with<br/>required reviewers]
+  subgraph Ship["5 PR → deployment"]
+    G --> MERGE[Human merge]
+    MERGE --> D[deploy workflow]
+    D --> ENV{github-pages environment<br/>required reviewer}
+    ENV --> PAGES[GitHub Pages<br/>release page + tower]
   end
-  subgraph Context["Context engineering over MCP"]
-    CG[code graph<br/>symbols, callers, owners, tests]
-    MEM[memory<br/>proposed → human-accepted]
-    KB[knowledge<br/>offline corpus or Foundry IQ KB]
+  subgraph Context["7 Context engineering (MCP, every step)"]
+    KG[Knowledge graph<br/>specs · ADRs · Confluence/Jira exports · code · owners · tests · memory]
+    CG[Code graph]
+    MEM[Reviewed memory<br/>+ Copilot Memory]
   end
-  CCA <-->|control-tower MCP<br/>stdio| CG
-  CCA <--> MEM
-  CCA <-->|knowledge_base_retrieve<br/>repo secret| KB
-  subgraph Tower["Control tower"]
-    AUDIT[Enterprise audit log<br/>actor:Copilot, agent_session_id]
-    SESS[AI Controls agent sessions]
-    TOWER[control_tower tower<br/>runs × identity × gates × audit]
+  AW <--> KG
+  P <--> KG
+  M <--> KG
+  M <--> CG
+  M <--> MEM
+  G <--> CG
+  subgraph Tower["6 Control tower"]
+    LOGS[Agents tab · session logs]
+    AIC[AI Controls · agent sessions]
+    AUD[Audit log<br/>actor:Copilot · agent_session_id]
+    DASH[Pages dashboard<br/>data view per agent run]
   end
-  CCA --> AUDIT
-  CCA --> SESS
-  GATES --> TOWER
-  AUDIT --> TOWER
-  ENG --> DISP
-  WL --> DISP
+  M --> LOGS
+  M --> AUD
+  PR --> DASH
+  D --> DASH
+  AUD --> DASH
 ```
 
-## Responsibilities
+## Where each requirement lives
 
-| Concern | Owner in the target state | In this repo | Mode |
-| --- | --- | --- | --- |
-| Break a concept into tasks | Spec in git + planner agent | `specs/`, `control_tower/planner.py`, `spec-planner` agent | offline + live (Issues) |
-| Tickets | GitHub Issues; Jira where the business plans | `publish --tracker github` (live), `--tracker jira` (fixture payloads) | live / synthetic |
-| Prototype → build → PR | Copilot cloud agent with custom agents | `implementer` agent, `gh agent-task create`, issue assignment | live (opt-in) |
-| Engineering standards | `AGENTS.md` + specialist agents + deterministic checks | `AGENTS.md`, 4 agents, `pr-guardrails.yml` | offline + live |
-| PR → deployment | Rulesets, required reviews, environments | Guard + CODEOWNERS model; deployment described only | described |
-| Code graph | MCP tool over the repository | `codegraph_impact`, `codegraph_find` | offline |
-| Memory across runs | Reviewed facts in git | `.agent-memory/memory.jsonl`, `memory_propose/recall` | offline |
-| Knowledge graph / design context | Foundry IQ knowledge base over Confluence, Jira, repo docs | `knowledge_search` offline, `infra/foundry-iq` live | offline + live |
-| Orchestration | Native automations; Actions + user-token broker; desktop CLI | `scheduled-dispatch.yml`, `issue-to-agent.yml`, `dispatch` | offline + live |
-| Identity | Entra for people and workloads; GitHub identities per operation | `control_tower/identity.py` | offline |
-| Control tower | AI Controls sessions, audit log, metrics, plus a joined view | `control_tower/tower.py`, `out/control-tower.html` | offline + live sessions |
+| Requirement | GitHub mechanism | In this repo |
+| --- | --- | --- |
+| Concept → tasks → tickets | GitHub Agentic Workflow (gh-aw) with safe outputs `create-issue` + `link-sub-issue`; Jira via MCP | `.github/workflows/concept-to-tasks.md`, `spec-planner` agent, `jira-synthetic` MCP |
+| Concept → prototype | Copilot cloud agent + `prototyper` custom agent | `.github/agents/prototyper.agent.md`, `prototypes/` |
+| Prototype → build | Copilot cloud agent + `implementer` custom agent | `.github/agents/implementer.agent.md` |
+| Build → PR | Guardrails workflow, standards-review agentic workflow, reviewer custom agents, CODEOWNERS model | `pr-guardrails.yml`, `standards-review.md`, `AGENTS.md` |
+| PR → deployment | Actions environment `github-pages` with a required reviewer; GitHub Pages | `deploy.yml` |
+| Control tower | Agents tab and session logs, AI Controls agent sessions, audit log `agent_session_id`, Pages dashboard from GitHub APIs | `control_tower/github_tower.py`, `site.py` |
+| Context engineering | MCP servers from repository settings and custom agent profiles; Copilot Memory; reviewed memory file | `control_tower/kg.py`, `mcp_server.py`, `.agent-memory/` |
 
-## Identity flows to explain
+## How context reaches each agent
 
-1. **Engineer at a desktop.** `gh agent-task create` (or VS Code, the Copilot
-   app, Copilot CLI) starts a session as the engineer. The engineer's seat is
-   billed and the audit log records them as `user` on `actor:Copilot` events.
-2. **Issue event or schedule in Actions.** The workflow token and GitHub App
-   installation tokens cannot start agent tasks; the docs require user-to-server
-   tokens. Use a dedicated managed user's token in a protected environment, or
-   an Entra-authorised broker that holds it (see the identity-broker pattern).
-3. **Native automation.** A shared automation runs as Copilot and bills the
-   repository owner; a personal one runs as its creator. Private/internal repos only.
-4. **Agent → MCP server.** Repository and custom-agent MCP configs inject
-   `COPILOT_MCP_*` Agents secrets. OAuth remote servers are not supported, so the
-   engineer's token does not reach the server: the agent calls as a service.
-5. **Knowledge permission trimming.** Foundry IQ trims results only when the
-   user's token arrives in `x-ms-query-source-authorization`. A cloud agent's
-   static secret cannot carry it, so scope the knowledge base to what every
-   repository writer may read (this repo's deploy script uses `engineering-all`).
-   Per-user trimming is available where a broker or Foundry Agent Service can
-   pass the user's token.
+| Agent | How it gets the `control-tower` MCP server |
+| --- | --- |
+| Copilot cloud agent with a custom agent | `mcp-servers` in the agent profile, launched by `control-tower-mcp`, which `copilot-setup-steps.yml` installs with absolute paths |
+| Any cloud agent session or Automation | Repository **Settings → Copilot → MCP servers** (`docs/mcp/repo-mcp-config.json`) |
+| Agentic workflows (gh-aw) | `mcp-servers:` in the workflow front matter over HTTP; a setup step starts `python -m control_tower mcp-http` on the runner |
+| VS Code / Copilot CLI | `.vscode/mcp.json` (stdio) |
 
-## What stays human
+## Identity at each entry point
 
-Merge, approval of owner-protected code, guardrail changes, acceptance of
-agent memory, and deployment. The guardrails treat an agent's attempt to edit
-`AGENTS.md`, workflows, agent profiles or ownership as critical.
+| Entry point | Who the work runs as |
+| --- | --- |
+| Engineer at a desktop (`gh agent-task create`, VS Code, Copilot app) | The engineer; they are the session's `user` in the audit log |
+| Agentic workflow | The Actions token; Copilot inference billed to the organisation with `copilot-requests: write`; writes only through declared safe outputs |
+| Shared Automation | Copilot's identity; billed to the repository owner; private/internal repositories only |
+| External system (`repository_dispatch`, `workflow_dispatch`) | The caller's token starts the workflow; assigning Copilot needs a user token held in a protected environment |
+| MCP servers called by an agent | A configured service identity (`COPILOT_MCP_*` secrets or none); the engineer's token does not flow through, so the server decides what is visible |
+| Deployment | A named human approves the `github-pages` environment |

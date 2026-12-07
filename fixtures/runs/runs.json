@@ -20,7 +20,7 @@
       "mcp_calls": [
         {"server": "control-tower", "tool": "codegraph_impact", "identity": "local stdio (no credential)"},
         {"server": "control-tower", "tool": "memory_recall", "identity": "local stdio (no credential)"},
-        {"server": "foundry-iq", "tool": "knowledge_base_retrieve", "identity": "repository Agents secret", "kb_scope": "engineering-only"}
+        {"server": "control-tower", "tool": "kg_context", "identity": "repository MCP configuration", "kb_scope": "engineering-only"}
       ],
       "gates": [
         {"name": "ci", "status": "pass"},
@@ -46,7 +46,7 @@
       "pr": {"number": 22, "title": "Add REPEAT_CLAIM fraud signal", "state": "open", "body_links": ["Implements FR-004"]},
       "mcp_calls": [
         {"server": "control-tower", "tool": "codegraph_impact", "identity": "local stdio (no credential)"},
-        {"server": "foundry-iq", "tool": "knowledge_base_retrieve", "identity": "repository Agents secret", "kb_scope": "all-sources"}
+        {"server": "org-knowledge", "tool": "search", "identity": "repository Agents secret (COPILOT_MCP_*)", "kb_scope": "all-sources"}
       ],
       "gates": [
         {"name": "ci", "status": "pass"},

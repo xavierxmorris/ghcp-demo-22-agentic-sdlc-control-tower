@@ -1,7 +1,6 @@
-# Verification log — 7 December 2026 (AEDT)
+# Verification log — 7 December 2026 (AEDT) — first build
 
 Tooling: Python 3.14.10 (CI also 3.11), PowerShell 7.6.10, GitHub CLI 2.103.3,
-Azure CLI on a personal test subscription.
 Repository: <https://github.com/xavierxmorris/ghcp-demo-22-agentic-sdlc-control-tower>
 
 ## Offline
@@ -47,17 +46,8 @@ Repository: <https://github.com/xavierxmorris/ghcp-demo-22-agentic-sdlc-control-
    trimming must happen in the knowledge service, and why the MCP server takes its
    principal from the environment rather than from tool arguments.
 
-## Live Azure: Foundry IQ knowledge base
+## Superseded
 
-| Step | Evidence |
-| --- | --- |
-| Deploy | `infra/foundry-iq/deploy.ps1` created a free-tier search service in Australia East, index `claims-knowledge`, knowledge source `claims-knowledge-ks`, knowledge base `claims-engineering-kb` (minimal effort, extractive, no model); 9 documents uploaded with scope `engineering-all` |
-| MCP handshake | `initialize` → server `…/knowledgeBases/claims-engineering-kb` version `1.2.0`, protocol `2025-11-25` |
-| Tool | `tools/list` → `knowledge_base_retrieve`, input `query_variants` (array, 1–3 strings, ≤150 chars), `_meta.KnowledgeSourceMetadata` = `claims-knowledge-ks` (`searchIndex`) |
-| Retrieval | "When can a TPD claim be fast-tracked?" → `CONF-CLM-210` with a reference URI; "income protection rounding partial month" → `CLM-1188`, `CONF-CLM-210` |
-| Least privilege | A read-only **query key** in the `api-key` header worked (docs describe a bearer token or an admin key) |
-| Scoping | "fraud repeat claim weight threshold" → `CONF-CLM-210`, `CONF-ENG-101` only: the restricted fraud playbook (`fraud-team`) and payments rules (`payments-team`) were never indexed |
-
-Not tested: a GitHub cloud agent calling the Foundry IQ endpoint through repository MCP
-settings (needs the UI configuration and an Agents secret). The protocol path a cloud
-agent would use — HTTP MCP with a static header — is the one exercised above.
+An optional external knowledge-layer path tested on 7 Dec was removed on 8 Dec; the
+demo is GitHub-only. See `2026-12-08-verification-log.md` for the current evidence,
+including the fix for finding 3 (custom-agent MCP server now starts).

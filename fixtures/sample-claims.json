@@ -1,0 +1,17 @@
+{
+  "_note": "Synthetic claims used to show deployed behaviour on the release page. Values are invented.",
+  "claims": [
+    {"claim_id": "CLM-S-001", "label": "Trauma, all documents, low risk", "claim_type": "trauma", "amount": "20000",
+     "documents": ["claim_form", "specialist_report"], "policy_start": "2024-01-01", "event": "2026-03-01"},
+    {"claim_id": "CLM-S-002", "label": "TPD 25,000, all documents, low risk", "claim_type": "total_permanent_disability", "amount": "25000",
+     "documents": ["claim_form", "medical_report", "employer_statement"], "policy_start": "2024-01-01", "event": "2026-03-01"},
+    {"claim_id": "CLM-S-003", "label": "Income protection, documents outstanding", "claim_type": "income_protection", "amount": "9000",
+     "documents": ["claim_form"], "policy_start": "2024-01-01", "event": "2026-03-01"},
+    {"claim_id": "CLM-S-004", "label": "Trauma 80,000 (above fast-track limit)", "claim_type": "trauma", "amount": "80000",
+     "documents": ["claim_form", "specialist_report"], "policy_start": "2024-01-01", "event": "2026-03-01"},
+    {"claim_id": "CLM-S-005", "label": "Trauma within 180 days of cover", "claim_type": "trauma", "amount": "15000",
+     "documents": ["claim_form", "specialist_report"], "policy_start": "2026-01-01", "event": "2026-03-01"},
+    {"claim_id": "CLM-S-006", "label": "Death claim", "claim_type": "death", "amount": "300000",
+     "documents": ["claim_form", "death_certificate", "proof_of_identity"], "policy_start": "2024-01-01", "event": "2026-03-01"}
+  ]
+}

@@ -11,7 +11,7 @@ from unittest import mock
 from control_tower import ROOT, identity, orchestrator
 from control_tower.codegraph import CodeGraph, owners_for, parse_codeowners
 from control_tower.guardrails import evaluate, parse_diff
-from control_tower.knowledge import FoundryIQClient, OfflineKnowledgeBase, parse_mcp_body
+from control_tower.knowledge import OfflineKnowledgeBase
 from control_tower.mcp_server import Server
 from control_tower.memory import MemoryRejected, MemoryStore
 from control_tower.planner import (GitHubIssuesAdapter, JiraFixtureAdapter, SpecError, issue_body, load_spec,
@@ -141,41 +141,6 @@ class KnowledgeTests(unittest.TestCase):
         result = OfflineKnowledgeBase().search("round daily rate partial month", "eng-priya")
         self.assertIn("CONF-PAY-330", [r["doc_id"] for r in result["results"]])
 
-    def test_foundry_client_speaks_mcp_and_sends_trimming_header(self):
-        sent = []
-
-        class Response(io.BytesIO):
-            def __init__(self, payload, content_type="text/event-stream"):
-                super().__init__(payload.encode())
-                self.headers = {"Content-Type": content_type, "Mcp-Session-Id": "s1"}
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
-        def opener(request, timeout):
-            body = json.loads(request.data)
-            sent.append((body, dict(request.header_items())))
-            if body["method"] == "tools/list":
-                tool = {"name": "knowledge_base_retrieve", "inputSchema": {"properties": {"queries": {"type": "array"}}}}
-                return Response("event: message\ndata: " + json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": {"tools": [tool]}}))
-            if body["method"] == "tools/call":
-                return Response(json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": {"content": []}}), "application/json")
-            return Response("" if "id" not in body else "data: " + json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": {}}))
-
-        client = FoundryIQClient("https://s.search.windows.net", "kb", api_key="k", user_token="u", opener=opener)
-        client.connect()
-        client.retrieve("tpd threshold")
-        call = sent[-1]
-        self.assertEqual(call[0]["params"], {"name": "knowledge_base_retrieve", "arguments": {"queries": ["tpd threshold"]}})
-        headers = {k.lower(): v for k, v in call[1].items()}
-        self.assertEqual(headers["x-ms-query-source-authorization"], "u")
-        self.assertEqual(headers["mcp-session-id"], "s1")
-        self.assertIn("api-version=2026-11-01-preview", client.url)
-        self.assertEqual(parse_mcp_body("data: {\"a\": 1}\n\n", "text/event-stream"), {"a": 1})
-
 
 class GuardrailTests(unittest.TestCase):
     def test_seeded_bad_pr_is_blocked_on_every_planted_rule(self):
@@ -210,7 +175,7 @@ class IdentityAndDispatchTests(unittest.TestCase):
         result = identity.check("assign_copilot_or_create_agent_task", identity.APP)
         self.assertFalse(result["allowed"])
         self.assertEqual(result["use_instead"], [identity.USER])
-        self.assertFalse(identity.check("foundry_iq_per_user_trimming", identity.REPO_SECRET)["allowed"])
+        self.assertFalse(identity.check("knowledge_per_user_trimming", identity.REPO_SECRET)["allowed"])
 
     def test_dispatch_respects_dependencies_and_concurrency(self):
         plan = orchestrator.plan_dispatch("schedule", "o/r", done=set(), in_flight={"FR-001"}, limit=2)
@@ -293,7 +258,7 @@ class TowerTests(unittest.TestCase):
         self.assertEqual(len(next(r for r in data["runs"] if r["task"] == "FR-001")["audit_events"]), 2)
         texts = " ".join(a["text"] for r in data["runs"] for a in r["alerts"])
         self.assertIn("59-minute", texts)
-        self.assertIn("not trimmed", texts)
+        self.assertIn("untrimmed", texts)
 
     def test_html_is_self_contained(self):
         page = render_html(build())
@@ -317,6 +282,105 @@ class TowerTests(unittest.TestCase):
         self.assertEqual([g["status"] for g in runs[0]["gates"]], ["pass", "pending"])
         self.assertEqual(runs[0]["state"], "completed")
         self.assertEqual(runs[0]["pr"]["number"], 5)
+
+
+class KnowledgeGraphTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from control_tower.kg import KnowledgeGraph
+        cls.kg = KnowledgeGraph()
+
+    def test_context_bundle_links_requirement_to_code_owners_tests_knowledge_and_memory(self):
+        ctx = self.kg.context_for("FR-003")
+        self.assertEqual(ctx["component"], "claims_app.payments.calculate_benefit")
+        self.assertIn("@demo-org/payments-team", ctx["owners_to_involve"])
+        self.assertIn("CLM-1188", [d["doc_id"] for d in ctx["knowledge"]])
+        self.assertIn("mem-seed000001", [m["fact_id"] for m in ctx["accepted_memory"]])
+        self.assertGreater(ctx["hidden_by_permissions"], 0)
+
+    def test_path_explains_why_fraud_team_must_review_tpd_fast_track(self):
+        rels = [r for _, r, _ in self.kg.path("FR-002", "@demo-org/fraud-team")]
+        self.assertEqual(rels, ["implemented_in", "calls", "owned_by"])
+
+    def test_restricted_documents_never_appear_for_scoped_principal(self):
+        hood = self.kg.neighbors("FR-002", 2, "cloud-agent-scoped-kb")
+        self.assertNotIn("CONF-FRD-440", [n["id"] for n in hood["nodes"]])
+        self.assertIn("CONF-FRD-440", [n["id"] for n in self.kg.neighbors("FR-002", 2, "cloud-agent-repo-secret")["nodes"]])
+
+
+class JiraMcpTests(unittest.TestCase):
+    def test_synthetic_jira_create_is_idempotent_and_uses_v3_adf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server = Server(env={"CONTROL_TOWER_JIRA_STORE": str(Path(tmp) / "j.jsonl")}, profile="jira")
+            names = [t["name"] for t in server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]]
+            self.assertEqual(names, ["jira_search", "jira_get_issue", "jira_create_issue"])
+            call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "jira_create_issue", "arguments": {"requirement": "FR-004"}}}
+            first = server.handle(call)["result"]["structuredContent"]
+            again = server.handle(call)["result"]["structuredContent"]
+            self.assertEqual(first["key"], "CLM-2001")
+            self.assertEqual(again["result"], "exists")
+            self.assertEqual(first["request"]["body"]["fields"]["description"]["type"], "doc")
+            ctx_only = server.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "kg_context", "arguments": {"requirement": "FR-001"}}})
+            self.assertTrue(ctx_only["result"]["isError"])
+
+
+class GitHubTowerTests(unittest.TestCase):
+    LOG = (
+        '2026-12-07T02:11:29Z Run "$RUNNER_TEMP/x/session-log.sh" https://api.enterprise.githubcopilot.com/agents/sessions/'
+        'b21dea0e-f502-4d8a-9572-3ed95a3ea5fa/logs\n'
+        '2026-12-07T02:12:00Z Using "implementer" (implementer f4af3c1) with tools: read, control-tower/*\n'
+        '2026-12-07T02:12:01Z [cca-engine] Problem statement (1074 chars, source=job): [SPEC-FT2/FR-001] Tell the claimant\n'
+        '2026-12-07T02:12:02Z [cca-engine] Model resolution: env="auto" settings="x" \u2192 resolved="auto"\n'
+        '2026-12-07T02:12:03Z [cca-engine] Discovered MCP server: github-mcp-server\n'
+        '2026-12-07T02:12:03Z [cca-engine] Discovered MCP server: control-tower\n')
+
+    def test_log_facts_give_session_agent_model_and_loaded_mcp_servers(self):
+        from control_tower.github_tower import parse_log_facts
+        facts = parse_log_facts(self.LOG.replace("\\n", "\n"))
+        self.assertEqual(facts["agent_session_id"], "b21dea0e-f502-4d8a-9572-3ed95a3ea5fa")
+        self.assertEqual(facts["custom_agent"], "implementer")
+        self.assertEqual(facts["mcp_servers"], ["github-mcp-server", "control-tower"])
+        self.assertEqual(facts["model"], "auto")
+        self.assertTrue(facts["task_title"].startswith("[SPEC-FT2/FR-001]"))
+
+    def test_live_run_without_context_server_raises_alert(self):
+        from control_tower.tower import run_alerts
+        run = {"live": True, "state": "completed", "mcp_servers": ["github-mcp-server"], "gates": [],
+               "pr": {"state": "merged", "body_links": ["Implements FR-001"]}, "deployment": None}
+        texts = " ".join(a["text"] for a in run_alerts(run, {"max_session_minutes": 59, "ai_credits_per_run": 120}))
+        self.assertIn("control-tower", texts)
+        self.assertIn("not yet deployed", texts)
+
+
+class SiteTests(unittest.TestCase):
+    def test_release_page_shows_deployed_decisions_and_tower(self):
+        from control_tower.site import build_site
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "site"
+            result = build_site(out)
+            page = (out / "index.html").read_text(encoding="utf-8")
+            self.assertIn("CLM-S-002", page)
+            self.assertIn("referred", page)
+            self.assertTrue((out / "tower" / "index.html").exists())
+            statuses = {d["claim_id"]: d["status"] for d in result["release"]["decisions"]}
+            self.assertEqual(statuses["CLM-S-001"], "fast_tracked")
+            self.assertEqual(statuses["CLM-S-006"], "referred")
+
+    def test_http_transport_answers_tools_list(self):
+        import threading, urllib.request
+        from control_tower.mcp_server import serve_http
+        threading.Thread(target=serve_http, args=(8791,), daemon=True).start()
+        import time
+        for _ in range(50):
+            try:
+                urllib.request.urlopen("http://127.0.0.1:8791/health", timeout=1)
+                break
+            except OSError:
+                time.sleep(0.1)
+        req = urllib.request.Request("http://127.0.0.1:8791/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode(),
+                                     {"Content-Type": "application/json"})
+        tools = json.loads(urllib.request.urlopen(req, timeout=5).read())["result"]["tools"]
+        self.assertIn("kg_context", [t["name"] for t in tools])
 
 
 if __name__ == "__main__":

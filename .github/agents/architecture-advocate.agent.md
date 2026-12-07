@@ -5,8 +5,8 @@ tools: ["read", "search", "execute", "control-tower/codegraph_find", "control-to
 mcp-servers:
   control-tower:
     type: local
-    command: python
-    args: ["-m", "control_tower", "mcp"]
+    command: control-tower-mcp
+    args: []
     tools: ["*"]
     env:
       CONTROL_TOWER_PRINCIPAL: cloud-agent-scoped-kb

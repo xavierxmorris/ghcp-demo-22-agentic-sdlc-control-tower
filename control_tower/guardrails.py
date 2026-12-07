@@ -22,7 +22,7 @@ SECRET = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|A
                     r"(?i:(password|secret|api[_-]?key|token)\s*=\s*['\"][^'\"]{8,}['\"]))")
 PII_LOG = re.compile(r"(?i)(log(ger)?\.\w+|print|record_decision|notify)\(.*(?:_|\b)(name|date_of_birth|dob|address|email|bank_account|medical\w*)\b")
 FLOAT_MONEY = re.compile(r"\bfloat\(|(?<![\"'\d.])\d+\.\d+(?![\d\"'])|:\s*float\b|->\s*float\b")
-REQ_LINK = re.compile(r"(?i)\b(implements|fixes|closes|resolves)\s+(FR-\d{3}|#\d+|[A-Z]{2,}-\d+)")
+REQ_LINK = re.compile(r"(?i)\b(implements|fixes|closes|resolves|prototype for)\s+(FR-\d{3}|#\d+|[A-Z]{2,}-\d+)")
 
 
 @dataclass
@@ -98,7 +98,7 @@ def evaluate(diff: str, author: str, body: str, approvals: list[str] | None = No
                 findings.append(Finding("STD-08", "high", where, "float arithmetic in payments; use Decimal (ADR-0001)"))
 
     if not REQ_LINK.search(body or ""):
-        findings.append(Finding("STD-03", "high", "PR body", "no linked requirement (Implements FR-nnn / Fixes #n / JIRA-123)"))
+        findings.append(Finding("STD-03", "high", "PR body", "no linked requirement (Implements FR-nnn / Fixes #n / JIRA-123 / Prototype for FR-nnn)"))
 
     src = [f for f in files if f.path.startswith("claims_app/")]
     tests = [f for f in files if f.path.startswith("tests/")]

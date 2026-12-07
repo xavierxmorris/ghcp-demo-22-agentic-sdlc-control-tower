@@ -5,8 +5,8 @@ tools: ["read", "search", "execute", "control-tower/guardrails_check", "control-
 mcp-servers:
   control-tower:
     type: local
-    command: python
-    args: ["-m", "control_tower", "mcp"]
+    command: control-tower-mcp
+    args: []
     tools: ["*"]
     env:
       CONTROL_TOWER_PRINCIPAL: cloud-agent-scoped-kb
