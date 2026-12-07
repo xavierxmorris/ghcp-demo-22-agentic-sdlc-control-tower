@@ -98,11 +98,15 @@ def deployments(repo: str, runner=subprocess.run, environment: str = "github-pag
     return out
 
 
-def pr_facts(repo: str, branch: str, runner=subprocess.run) -> dict | None:
+def pr_facts(repo: str, branch: str, runner=subprocess.run, started_at: str | None = None) -> dict | None:
+    """The PR this run opened. Branch names can be reused, so pick the PR created closest to the run start."""
     owner = repo.split("/")[0]
-    prs = gh_json(f"repos/{repo}/pulls?state=all&head={owner}:{branch}&per_page=1", runner) or []
+    prs = gh_json(f"repos/{repo}/pulls?state=all&head={owner}:{branch}&per_page=20", runner) or []
     if not prs:
         return None
+    start = _ts(started_at)
+    if start:
+        prs.sort(key=lambda p: abs((_ts(p["created_at"]) - start).total_seconds()))
     pr = prs[0]
     body = pr.get("body") or ""
     checks = gh_json(f"repos/{repo}/commits/{pr['head']['sha']}/check-runs?per_page=50", runner) or {}
@@ -143,7 +147,7 @@ def collect(repo: str, runner=subprocess.run, enterprise: str = "", limit: int =
             facts = parse_log_facts(run_log_text(repo, wr["id"], runner))
         except (RuntimeError, zipfile.BadZipFile):
             facts = parse_log_facts("")
-        pr = pr_facts(repo, wr["head_branch"], runner) if wr.get("head_branch") else None
+        pr = pr_facts(repo, wr["head_branch"], runner, wr.get("run_started_at")) if wr.get("head_branch") else None
         gates = pr["gates"] if pr else []
         deployment = None
         if pr and pr.get("merged_at"):
