@@ -132,15 +132,29 @@ def pr_facts(repo: str, branch: str, runner=subprocess.run, started_at: str | No
     }
 
 
+# Audit fields that are not needed for the per-run view and can expose internal
+# names (enterprise slug) or network details on screen.
+REDACTED_AUDIT_FIELDS = frozenset({"business", "business_id", "actor_ip", "actor_location", "user_agent",
+                                   "hashed_token", "programmatic_access_type", "request_id", "external_identity_nameid",
+                                   "external_identity_username"})
+
+
+def redact_audit(events: list) -> list:
+    return [{k: v for k, v in e.items() if k not in REDACTED_AUDIT_FIELDS} for e in events if isinstance(e, dict)]
+
+
 def collect(repo: str, runner=subprocess.run, enterprise: str = "", limit: int = 20, session_logs: bool = False,
-            release_sha: str = "") -> dict:
+            release_sha: str = "", audit_org: str = "") -> dict:
     runs = gh_json(f"repos/{repo}/actions/runs?event=dynamic&per_page=50", runner) or {}
     agent_runs = [r for r in runs.get("workflow_runs", []) if str(r.get("path", "")).startswith("dynamic/copilot-swe-agent")]
     deps = deployments(repo, runner)
     audit = []
-    if enterprise:
-        phrase = f"actor:Copilot repo:{repo}"
-        audit = gh_json(f"enterprises/{enterprise}/audit-log?phrase={phrase.replace(' ', '+')}&per_page=100", runner) or []
+    phrase = f"actor:Copilot repo:{repo}".replace(" ", "+")
+    if audit_org:
+        audit = gh_json(f"orgs/{audit_org}/audit-log?phrase={phrase}&per_page=100", runner) or []
+    elif enterprise:
+        audit = gh_json(f"enterprises/{enterprise}/audit-log?phrase={phrase}&per_page=100", runner) or []
+    audit = redact_audit(audit)
     out_runs = []
     for wr in agent_runs[:limit]:
         try:
@@ -197,4 +211,5 @@ def collect(repo: str, runner=subprocess.run, enterprise: str = "", limit: int =
     known = {r["agent_session_id"] for r in out_runs}
     orphans = [e for e in audit if e.get("agent_session_id") and e["agent_session_id"] not in known]
     return {"repo": repo, "runs": out_runs, "agentic_workflow_runs": aw_runs, "deployments": deps[:10],
-            "audit": audit, "orphan_audit_events": orphans, "enterprise": enterprise or None}
+            "audit": audit, "orphan_audit_events": orphans, "enterprise": enterprise or None,
+            "audit_source": f"organisation audit log ({audit_org})" if audit_org else (f"enterprise audit log ({enterprise})" if enterprise else None)}

@@ -21,6 +21,8 @@ REQUIRED = (
     ".github/workflows/scheduled-dispatch.yml", ".github/workflows/copilot-setup-steps.yml",
     ".github/workflows/concept-to-tasks.md", ".github/workflows/concept-to-tasks.lock.yml",
     ".github/workflows/standards-review.md", ".github/workflows/standards-review.lock.yml",
+    ".github/workflows/ready-task-orchestrator.md", ".github/workflows/ready-task-orchestrator.lock.yml",
+    "docs/MCP-IN-CLOUD-AGENTS.md", "docs/ORCHESTRATION-OPTIONS.md",
     "fixtures/sample-claims.json", "config/demo.json",
     "config/CODEOWNERS.teams", "config/teams.json", "specs/fast-track-v2.spec.md",
     "fixtures/prs/seeded-bad.json", "fixtures/prs/good.json", "fixtures/runs/runs.json",

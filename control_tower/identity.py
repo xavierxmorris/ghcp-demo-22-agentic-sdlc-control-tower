@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-CHECKED = "7 Dec 2026"
+CHECKED = "8 Dec 2026"
 
 USER = "user-to-server (PAT, OAuth app token or GitHub App user token)"
 APP = "GitHub App installation token"
@@ -99,3 +99,49 @@ def route(operation: str, initiator: str) -> dict:
 def matrix() -> list[dict]:
     return [{"operation": r.operation, "allowed": list(r.allowed), "rejected": list(r.rejected), "note": r.note,
              "source": r.source, "checked": CHECKED} for r in RULES]
+
+
+@dataclass(frozen=True)
+class Hop:
+    hop: str
+    acts_as: str
+    credential: str
+    audit_shows: str
+    honest_note: str
+
+
+# Who is the identity at each hop of one agent run, from the engineer's desktop
+# (or a workflow) through the cloud agent to an MCP server and the tools behind it.
+HOPS: tuple[Hop, ...] = (
+    Hop("1 Engineer desktop -> GitHub (gh agent-task, VS Code, Copilot CLI /delegate)",
+        "the engineer", USER,
+        "session initiator = the engineer; agent_session.task_started with user + agent_session_id",
+        "Fire-and-forget: the session keeps running after the laptop closes."),
+    Hop("1' Workflow / schedule / other system -> GitHub",
+        "the workflow or the system's identity", f"{WORKFLOW}; {USER} to start agent work",
+        "workflow run actor; agent session attributed to the token's user or to Copilot (shared automation)",
+        "GITHUB_TOKEN and App installation tokens cannot start a cloud agent; use a user token, a native "
+        "Automation or a gh-aw safe output with a user token."),
+    Hop("2 GitHub -> cloud agent session (Actions runner or cloud sandbox)",
+        "Copilot, on behalf of the initiator", "short-lived token scoped to this repository",
+        "commits co-authored by the initiator; PR authored by the initiator; actor:Copilot with actor_is_agent",
+        "The agent can only push to copilot/* branches and cannot approve or merge its own PR."),
+    Hop("3 Cloud agent -> MCP server (repo MCP settings or custom-agent mcp-servers)",
+        "the repository / organisation, not the engineer", REPO_SECRET,
+        "the MCP server's own logs (the session log lists each MCP tool call)",
+        "Secrets are injected as env vars or headers; remote OAuth servers are not supported, so the "
+        "engineer's own token does not reach the MCP server. Scope what the secret can see."),
+    Hop("4 MCP server -> downstream tool (Jira, Confluence, API centre)",
+        "whatever the MCP server is configured as (service account / API token)", "the downstream system's credential",
+        "the downstream system's audit log",
+        "Per-user permission trimming is not available from a cloud agent today; use a scoped service identity."),
+    Hop("5 Pull request -> merge -> deployment",
+        "named humans", HUMAN,
+        "PR review + environment approval events (deployment_review) with the approver's login",
+        "Agents never merge or deploy; required reviewers on the environment hold the release."),
+)
+
+
+def hops() -> list[dict]:
+    return [{"hop": h.hop, "acts_as": h.acts_as, "credential": h.credential, "audit_shows": h.audit_shows,
+             "honest_note": h.honest_note, "checked": CHECKED} for h in HOPS]

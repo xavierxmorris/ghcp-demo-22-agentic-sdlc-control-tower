@@ -106,6 +106,14 @@ def cmd_guard(args) -> int:
 
 
 def cmd_identity(args) -> int:
+    if args.hops:
+        for row in identity.hops():
+            print(f"  {row['hop']}")
+            print(f"      acts as:   {row['acts_as']}")
+            print(f"      credential:{' '}{row['credential']}")
+            print(f"      audit:     {row['audit_shows']}")
+            print(f"      note:      {row['honest_note']}")
+        return 0
     if args.operation and args.initiator:
         _print(identity.route(args.operation, args.initiator))
     elif args.operation and args.identity:
@@ -154,7 +162,7 @@ def cmd_kg(args) -> int:
 
 def cmd_site(args) -> int:
     from control_tower import github_tower, site
-    live = (github_tower.collect(args.repo, enterprise=args.enterprise, release_sha=os.environ.get("GITHUB_SHA", ""))
+    live = (github_tower.collect(args.repo, enterprise=args.enterprise, audit_org=args.audit_org, release_sha=os.environ.get("GITHUB_SHA", ""))
             if args.github else None)
     result = site.build_site(Path(args.out), live)
     k = result["tower_kpis"]
@@ -169,7 +177,7 @@ def cmd_tower(args) -> int:
     extra = None
     if args.github:
         from control_tower import github_tower
-        live = github_tower.collect(args.repo or orchestrator.default_repo(), enterprise=args.enterprise, session_logs=True)
+        live = github_tower.collect(args.repo or orchestrator.default_repo(), enterprise=args.enterprise, audit_org=args.audit_org, session_logs=True)
     elif args.live:
         extra = tower.live_runs(args.repo or orchestrator.default_repo())
     data = tower.build(extra_runs=extra, live=live)
@@ -234,6 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("identity", help="identity matrix and routing")
     s.add_argument("--operation"); s.add_argument("--identity"); s.add_argument("--initiator")
+    s.add_argument("--hops", action="store_true", help="who is the identity at each hop of one agent run")
     s.set_defaults(func=cmd_identity)
 
     s = sub.add_parser("dispatch", help="plan or start cloud agent work")
@@ -250,6 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--live", action="store_true", help="add sessions from gh agent-task list (fixtures kept)")
     s.add_argument("--github", action="store_true", help="real runs only, from GitHub APIs")
     s.add_argument("--enterprise", default="", help="enterprise slug to join actor:Copilot audit events")
+    s.add_argument("--audit-org", default="", help="organisation to join actor:Copilot audit events (keeps the enterprise name off screen)")
     s.add_argument("--repo")
     s.set_defaults(func=cmd_tower)
 
@@ -262,6 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("site", help="build the GitHub Pages site (release page, prototypes, control tower)")
     s.add_argument("--out", default=str(ROOT / "_site")); s.add_argument("--github", action="store_true")
     s.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "")); s.add_argument("--enterprise", default="")
+    s.add_argument("--audit-org", default="")
     s.set_defaults(func=cmd_site)
 
     s = sub.add_parser("mcp", help="serve the MCP context tools on stdio")

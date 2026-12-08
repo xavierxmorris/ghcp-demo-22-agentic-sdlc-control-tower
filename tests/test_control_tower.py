@@ -171,6 +171,11 @@ class GuardrailTests(unittest.TestCase):
 
 
 class IdentityAndDispatchTests(unittest.TestCase):
+    def test_hops_state_that_mcp_does_not_receive_the_engineers_token(self):
+        mcp_hop = next(h for h in identity.hops() if "MCP server (" in h["hop"])
+        self.assertEqual(mcp_hop["credential"], identity.REPO_SECRET)
+        self.assertIn("not the engineer", mcp_hop["acts_as"])
+
     def test_installation_token_cannot_start_cloud_agent(self):
         result = identity.check("assign_copilot_or_create_agent_task", identity.APP)
         self.assertFalse(result["allowed"])
@@ -381,6 +386,14 @@ class SiteTests(unittest.TestCase):
                                      {"Content-Type": "application/json"})
         tools = json.loads(urllib.request.urlopen(req, timeout=5).read())["result"]["tools"]
         self.assertIn("kg_context", [t["name"] for t in tools])
+
+
+class AuditRedactionTests(unittest.TestCase):
+    def test_enterprise_slug_is_not_kept(self):
+        from control_tower.github_tower import redact_audit
+        events = redact_audit([{"action": "agent_session.task_started", "agent_session_id": "s1",
+                                "business": "internal-enterprise", "actor_ip": "10.0.0.1", "user": "dev"}])
+        self.assertEqual(events, [{"action": "agent_session.task_started", "agent_session_id": "s1", "user": "dev"}])
 
 
 if __name__ == "__main__":

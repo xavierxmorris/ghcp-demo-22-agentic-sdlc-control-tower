@@ -1,157 +1,184 @@
-# RUN-SHEET — Agentic SDLC on GitHub (40–45 minutes)
+# RUN-SHEET — GitHub cloud agents, end to end (40 min + 5 buffer)
 
-Neutral, click-by-click run sheet. Every step lists **Do**, what the audience
-**sees**, **What it proves**, the **Context in action** and a **Fallback**.
+Neutral, click-by-click run sheet for an engineering audience that already uses
+local agents, cloud agents, custom agents, Agentic Workflows and Jira via MCP.
+Every step lists **Do**, what the audience **sees**, **What it proves**, the
+**question it answers** and a **Fallback**; every segment has **Context in
+action** and a **Cut if running late** line.
 
-**Rule for the session:** 100% GitHub and GitHub Copilot. One claims scenario
-(Fast-track claims v2) from concept to production. Context engineering is shown
-in **every** segment.
+**Rules for the session**
 
-- Repo: `OWNER/REPO` (your copy of this repository; see README "Setting it up")
-- Release site and control tower: your GitHub Pages URL
-- Requirement wording below is a typical customer brief; replace it with yours.
+- 100% GitHub and GitHub Copilot.
+- One claims scenario (Fast-track claims v2) throughout.
+- **Only two live actions:** the fire-and-forget hand-off (2.2) and the deploy
+  approval (4.2). Everything else is pre-baked, with a screenshot fallback.
 
-## The spine: the requirements, in the customer's words
+Setup: `OWNER/REPO` is your copy of this repository. Steps marked **(org)** need
+an organisation on GitHub Enterprise Cloud (org custom agents in
+`.github-private`, org audit log, Automations, required reviewers on a private
+environment). Copy `examples/org-agents/agents/platform-reviewer.agent.md` into
+your org's `.github-private/agents/`.
 
-| # | Requirement | Segment | Time |
+## Timeline at a glance
+
+| Time | Segment | Question it answers | Requirement |
 | --- | --- | --- | --- |
-| R1 | "An agent that breaks a concept into tasks and creates tickets in Jira or GitHub" | 1 | 03:00–09:00 |
-| R2 | "Concept to prototype" | 2 | 09:00–15:00 |
-| R3 | "Prototype to build" | 3 | 15:00–21:00 |
-| R4 | "Build to pull request" | 4 | 21:00–27:00 |
-| R5 | "Pull request to deployment" | 5 | 27:00–32:00 |
-| R6 | "A governance control tower with a data view over each agent run" | 6 | 32:00–38:00 |
-| R7 | "context engineering in action, ideally including interaction with a knowledge graph, a code graph, and memory context across the agent run" | every segment ("Context in action") + recap | 38:00–39:00 |
+| 00:00–03:00 | 0 Map + who is the identity at each hop | What is the lifecycle for coding agents; who is the identity at each hop? | — |
+| 03:00–07:00 | 1 Concept → tickets (agent or engineer picks them up) | Tickets picked up by agents or engineers | R1 |
+| 07:00–15:00 | 2 Inner loop → cloud agent, and MCP inside cloud agents | Inner→outer loop; MCP inside cloud agents; platform agents | R2, R3 |
+| 15:00–21:00 | 3 Harness: standards, specialist agents, security checks | CI/CD and security checks | R4 |
+| 21:00–25:00 | 4 Merge → environment approval → deploy | Regulated release | R5 |
+| 25:00–32:00 | 5 Control tower: native first, then the per-run data view | Visibility and governance over agents and workflows | R6 |
+| 32:00–37:00 | 6 Orchestration patterns and exposing workflows | Orchestration, schedules, exposing workflows | — |
+| 37:00–40:00 | 7 Context recap + two pilots | Knowledge and code graph for cloud agents | R7 |
+| 40:00–45:00 | Buffer / Q&A | | |
 
-Opening 00:00–03:00, close 39:00–40:00, **buffer 40:00–45:00** (Q&A or a
-segment that ran long). Hard stop at 45:00.
-
-**Cut if running late** (in this order): 4.5 standards-review comment → 2.4 Copilot
-Memory → 6.5 AI Controls (keep audit log) → 1.4 Jira MCP live call (say it) →
-3.4 code-graph CLI → 5.4 release-page diff. Never cut 4.2 (bad PR blocked),
-5.2 (human approval) or 6.2 (data view per run).
+**Global cut order if running late:** 2.4 → 5.3 → 6.4 → 3.3 → 1.2 → 7.1 (say it).
+**Never cut:** 2.2 (live hand-off), 2.3 (MCP config), 3.2 (bad PR blocked),
+4.2 (human approval), 5.1/5.4 (native sessions + per-run view), 6.2 (orchestrator).
 
 ---
 
-## Day-before pre-flight (≈50 min)
+## Day-before pre-flight (≈45 min)
 
-Run in PowerShell 7 at the local clone. In **every** presenting terminal first run
+PowerShell 7 at the local clone. In **every** presenting terminal first run
 `Remove-Item env:GH_TOKEN -ErrorAction SilentlyContinue` (`gh agent-task`
-refuses a PAT; it needs your OAuth login).
+needs your OAuth login, not a PAT).
 
 | # | Do | Pass when | If it fails |
 | --- | --- | --- | --- |
-| P1 | `git pull; ./go.ps1 -Check` | `READY - tests, contract and site verified (offline).` | Present offline segments only; fix before live |
-| P2 | `gh auth status` | Active account is your OAuth (keyring) login, not `GH_TOKEN` | `gh auth login -w`; `gh auth switch -u <you>` |
-| P3 | `gh agent-task list -L 3` | No `requires an OAuth token` error | P2 |
-| P4 | `gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/OWNER/REPO/copilot/cloud-agent/configuration -q .is_automations_enabled` | `true` | Org settings → Copilot → Automations |
-| P5 | Issues tab | `#1 Concept: Fast-track claims v2` with 5 sub-issues and the summary comment | `./go.ps1 -Concept` (≈6 min) on a reset repo |
-| P6 | PRs: prototype (FR-005) and FR-001 build **merged**; Pages shows them | Release page lists FR-001 under "Delivered by agents"; `prototypes/` lists the FR-005 page | Merge them, approve the deploy (5.2) |
-| P7 | Fresh build PR for **FR-005** from the prototype: `./go.ps1 -Build FR-005` (≈5 min). In the PR: **Ready for review**, **Approve and run workflows**, let CI + `pr-guardrails` go green. **Leave it open** — it is the PR you merge live in 5.1 | All checks green | Use any green agent PR |
-| P8 | Seeded PR: `./go.ps1 -ResetLive` (closes old `demo/*` PRs) then `./go.ps1 -SeedPr bad`; add label `standards-review` | `pr-guardrails` ✗ with 7 findings; standards-review comment `STANDARDS REVIEW: BLOCK` (≈4 min) | Keep a previous seeded PR open as backup |
-| P9 | `./go.ps1 -Segment 6 -LiveTower` | Page shows real runs; each run row has session id, custom agent, MCP tool calls, audit events | Use the Pages tower (built by the last deploy) |
-| P10 | Your enterprise → **AI controls** → Agent sessions → **View all**; **Audit logs** → `actor:Copilot` | Recent sessions; `agent_session.task_started` events with `agent_session_id` | Screenshots in `iteration/` |
-| P11 | Repo **Settings → Copilot → Memory** | Repository facts listed (if any) | Skip 2.4 |
-| P12 | Repo **Agents** tab → **Automations** | An automation such as "Nightly ready-task builder" (create one in a private/internal copy: schedule daily, tool *Assign Copilot to issue*, custom agent `implementer`, disabled) | Skip 7.3 detail; show `docs/ORCHESTRATION-OPTIONS.md` |
-| P13 | Browser tabs in order (signed in): ① `docs/ARCHITECTURE.md` ② Issue #1 ③ Actions → *Concept to tasks* last run ④ prototype PR ⑤ `prototypes/` on Pages ⑥ FR-005 build PR (P7) ⑦ seeded PR ⑧ Actions → *deploy* ⑨ Pages release page ⑩ Pages `/tower/` ⑪ AI controls ⑫ Audit log | All load | — |
-| P14 | Teams: share **one** browser window + terminal; font 150%; notifications off; screenshots of P5–P10 open in a folder | — | — |
+| P1 | `git pull; ./go.ps1 -Check` | `READY - tests, contract and site verified (offline).` | Fix before anything live |
+| P2 | `gh auth status`; `gh agent-task list -L 3` | Account your OAuth (keyring) login; no OAuth error | `gh auth switch -u <you>` |
+| P3 | **Repo MCP settings (2 min, once):** repo **Settings → Copilot → MCP servers** → paste `docs/mcp/repo-mcp-config.json` → **Save MCP configuration** | Page shows `control-tower` and `jira-synthetic` | Show the JSON file and `docs/MCP-IN-CLOUD-AGENTS.md` instead |
+| P4 | Repo **Settings → Secrets and variables → Agents**: add variable `COPILOT_MCP_DEMO_SCOPE` = `claims` | It is listed under **Agents** (not Actions) | Say it; show the docs page |
+| P5 | Repo **Settings → Copilot → Cloud agent** and **Internet access** | Cloud agent: CodeQL, secret scanning, dependency checks, Copilot code review ticked; firewall on with recommended allowlist | Show `gh api … copilot/cloud-agent/configuration` JSON |
+| P6 | `git fetch; git log -1 origin/inner-loop/fr-004` | Commit "FR-004 … (local Copilot CLI session, inner loop)" | Re-run the local session (Appendix A) |
+| P7 | `github.com/copilot/agents` → session *Reviewing and refactoring FR-004* (the outer-loop PR, status **Waiting for user**) → approve the pending `add_issue_comment` request (the agent posting its findings on the FR-004 issue). Then the outer-loop PR → **View session** | Session resumes; findings comment on the FR-004 issue; log shows `Start 'control-tower' MCP server`, `Start 'playwright' MCP server`, `Begin subagent: platform-reviewer`, `Call to control-tower-kg_context` | Text evidence `iteration/evidence/pr13-session-excerpt.txt`; take a screenshot for P15 |
+| P8 | the FR-005 build PR (FR-005 build) | All checks green, mergeable. If "out of date": `gh pr update-branch 10`, approve workflows, wait green. **Leave open** — merged live in 4.1 | Use any green agent PR |
+| P9 | Seeded bad PR: `./go.ps1 -ResetLive; ./go.ps1 -SeedPr bad`, then add label `standards-review` | `pr-guardrails` ✗ with 7 findings; comment `STANDARDS REVIEW: BLOCK` (≈4 min) | Keep the previous seeded PR's screenshot |
+| P10 | Actions → *Ready-task orchestrator* → **Run workflow** (or keep the last run) | Comment `Orchestrator: next ready task` on the FR-003 issue; an *invoke-agent* run (workflow_dispatch) right after it | Screenshot |
+| P11 | Cancel stale waiting `deploy` runs (`./go.ps1 -ResetLive` does it) so only today's merge will wait | No deploy run in `waiting` | `gh run cancel <id>` |
+| P12 | `./go.ps1 -Segment 6 -LiveTower` | Runs listed with session id, custom agent, MCP tool calls; audit events joined from the **org** audit log; Agentic workflow runs table | Use the Pages tower |
+| P13 | **Masking check:** open every tab below in the presenting window. No enterprise slug, internal email, other customers or unrelated repos visible (close the Edge tab strip of other work; use a clean browser profile) | Only `YOUR-ORG` and demo content visible | Show the AI Controls screenshot with the enterprise name blurred (5.3) |
+| P14 | Browser tabs in order: ① `docs/ARCHITECTURE.md` ② the concept issue ③ the FR-004 issue ④ `.vscode/mcp.json` ⑤ `docs/MCP-IN-CLOUD-AGENTS.md` ⑥ Settings → Copilot → MCP servers ⑦ `.github-private` → `agents/platform-reviewer.agent.md` ⑧ the outer-loop PR session ⑨ `AGENTS.md` ⑩ seeded PR ⑪ the FR-005 build PR ⑫ Actions → deploy ⑬ `github.com/copilot/agents` ⑭ Org **Settings → Audit log** ⑮ Pages `/tower/` ⑯ `docs/ORCHESTRATION-OPTIONS.md` ⑰ Actions → Ready-task orchestrator run ⑱ the FR-003 issue | All load, signed in | — |
+| P15 | Take screenshots of tabs ①–⑱ into `iteration/screens/` (private; not committed if they show anything sensitive). Teams: share **one** clean browser window + one terminal (font 150%), notifications off | Folder open, ready as fallbacks | — |
 
 ---
 
-## 00:00–03:00 · Opening and the one-slide map
+## 00:00–03:00 · Segment 0 — The map, and who is the identity at each hop
 
-| Step | Do | Audience sees | What it proves | Context in action | Fallback |
+| Step | Do | Audience sees | What it proves | Question it answers | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| 0.1 | Say: "Today is the end-to-end developer path on GitHub: one feature from concept to production, with context engineering at every step and a control tower over every agent run." | — | Sets scope: GitHub + GitHub Copilot only | — | — |
-| 0.2 | Tab ①: `docs/ARCHITECTURE.md` (Mermaid renders) | Plan → build → ship → tower, with the context layer feeding every agent | Each of the seven asks maps to a GitHub mechanism | Knowledge graph + code graph + memory sit under every agent | Read the "Where each requirement lives" table |
-| 0.3 | Terminal: `./go.ps1 -Build FR-004 -Repo OWNER/REPO` | `job … queued` | A live cloud agent run starts now and finishes during the session | — | Skip; use P7 session |
+| 0.1 | Say: "You asked how the lifecycle works *specifically for coding agents*: desktop and cloud, fire-and-forget, schedules, orchestration, MCP and identity, a control tower, and a code/knowledge graph the cloud agents can query. That is the next 40 minutes, all on GitHub." | — | Scope is the customer's own list | What is the end-to-end lifecycle for coding agents? | — |
+| 0.2 | Tab ①: `docs/ARCHITECTURE.md` (Mermaid) | Engineer desktop → GitHub → cloud agent → MCP → tools; gates; deploy; tower | One picture for local + cloud + governance | How do IDE, GitHub and cloud agents fit together? | Read the table under the diagram |
+| 0.3 | Terminal: `python -m control_tower identity --hops` | Hops 1–5: engineer → GitHub (engineer), GitHub → agent (Copilot on behalf of the initiator), agent → MCP (**a stored Agents secret, not the engineer**), MCP → Jira/API centre (service identity), merge/deploy (named humans) | Identity is explicit per hop, including the honest gap at hop 3 | Who is the identity from the desktop or a workflow through to MCP? | `docs/ORCHESTRATION-OPTIONS.md` "Rules" |
 
-## 03:00–09:00 · R1 "An agent that breaks a concept into tasks and creates tickets in Jira or GitHub"
+**Context in action:** the map shows one context service behind MCP feeding every agent.
+**Cut if running late:** 0.2 → say it in one sentence while showing 0.3.
 
-| Step | Do | Audience sees | What it proves | Context in action | Fallback |
+## 03:00–07:00 · Segment 1 — R1 "An agent that breaks a concept into tasks and creates tickets in Jira or GitHub"
+
+| Step | Do | Audience sees | What it proves | Question it answers | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| 1.1 | Tab ②: Issue #1 *Concept: Fast-track claims v2* | Concept text, label `concept`, **5 sub-issues** FR-001…005, summary comment table | One label turns a concept into agent-ready tickets | — | — |
-| 1.2 | Tab ③: Actions → *Concept to tasks* → run → job **agent** → expand *Execute GitHub Copilot CLI* | `plan_spec (MCP: control-tower)`, then `kg_context (MCP: control-tower)` for FR-001…005, then `create_issue`, `link_sub_issue` (safe outputs) | An **Agentic Workflow** (gh-aw, Markdown → lock file) did the planning; writes only via declared safe outputs | **Knowledge graph**: each ticket's "Context bundle" lists owners, tests, ADR/Confluence ids and accepted memory from `kg_context` | Open `.github/workflows/concept-to-tasks.md` and read the prompt |
-| 1.3 | Open sub-issue FR-002 | "Depends on FR-004", owners include `@demo-org/fraud-team`, context bundle | Dependency order and owner routing come from the graph, not guesswork | `kg_path FR-002 → fraud-team`: implemented_in → calls → owned_by | `./go.ps1 -Segment 1` shows the same path offline |
-| 1.4 | Say the Jira path, then terminal: `./go.ps1 -Segment 1 -Fast` (last lines) | `jira FR-00n -> CLM-200n` + Jira v3 ADF payloads | Same tasks into **Jira via MCP** (`jira-synthetic` server here; Atlassian MCP or GitHub Copilot for Jira in your tenant). gh-aw also has a `jira-create-issue` safe output | — | Say it; show `docs/ORCHESTRATION-OPTIONS.md` Jira row |
+| 1.1 | Tab ②: the concept issue *Concept: Fast-track claims v2* | Label `concept`, 5 sub-issues FR-001…005, a summary table comment by the agent | The `concept-to-tasks` **Agentic Workflow** created the tickets; it writes only through declared safe outputs | Can agents pick up tickets and work on them? | Screenshot |
+| 1.2 | Open the run: Actions → *Concept to tasks* → agent job → *Execute GitHub Copilot CLI* | `plan_spec`, `kg_context` ×5, then `create_issue`, `link_sub_issue` | Planning used the knowledge graph; writes are validated outputs, not agent permissions | — | `.github/workflows/concept-to-tasks.md` |
+| 1.3 | Tab ③: the FR-004 issue | Linked the outer-loop PR in the timeline and the agent's findings comment (STD-05: fraud-team approval needed) | A ticket can go to an agent or an engineer; the agent surfaces findings back into the ticket | Can a ticket go to an agent or an engineer, with the agent reporting back on it? | — |
+| 1.4 | Say: "You already do spec → Jira via MCP. The same workflow can file Jira tickets (gh-aw `jira-create-issue` safe output, or the Atlassian MCP server), and GitHub Copilot for Jira starts a cloud agent from a Jira ticket." | — | Jira stays an option, not a migration | We already push specs to Jira via MCP. | — |
 
-**Cut if late:** 1.4 → one sentence.
+**Context in action:** every ticket carries a *Context bundle* from `kg_context`: owners, tests, ADR/Confluence ids.
+**Cut if running late:** 1.2.
 
-## 09:00–15:00 · R2 "Concept to prototype"
+## 07:00–15:00 · Segment 2 — R2 "Concept to prototype" + R3 "Prototype to build": inner loop → cloud agent, and MCP inside cloud agents
 
-| Step | Do | Audience sees | What it proves | Context in action | Fallback |
+| Step | Do | Audience sees | What it proves | Question it answers | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| 2.1 | Show `.github/agents/prototyper.agent.md` | Custom agent: tools allow-list, `mcp-servers: control-tower`, rules (no app code, no personal data) | Shared custom agent, versioned in git | Its first instruction is `kg_context` | — |
-| 2.2 | Tab ④: prototype PR → **View session** | Log: `Start 'control-tower' MCP server`, `Begin subagent: prototyper`, `Call to control-tower-kg_context`, `memory_recall`, `knowledge_search` | Desktop-started cloud agent (`gh agent-task create --custom-agent prototyper`) produced a prototype from linked context | **Knowledge graph + memory** pulled before a single line was written | Screenshot of the session log |
-| 2.3 | Tab ⑤: Pages `/prototypes/` → open the FR-005 page | Clickable status page: claim id → latest decision + reason code; no personal data | Concept → clickable prototype, reviewed like code, deployed to a private site | Reason codes and "no PII" come from CONF-CLM-210 and ADR-0002 cited in the PR | Open the HTML from the PR's **Files changed** |
-| 2.4 | Repo **Settings → Copilot → Memory** | Repository facts Copilot learned | **Copilot Memory** carries facts across sessions and surfaces; plus the reviewed `.agent-memory` facts the agent recalls | Memory = durable context across agent runs | Skip |
+| 2.1 | Terminal: `git log -1 --stat origin/inner-loop/fr-004`; Tab ④ `.vscode/mcp.json` | A local Copilot CLI session built FR-004 (code + tests, 51 tests pass) using the local MCP server as `eng-alex` | The inner loop stays local and transient | Do local, transient agents stay? | Appendix A transcript |
+| 2.2 | **LIVE #1** — Terminal: `gh agent-task create "Outer-loop review of FR-004 (the FR-004 issue) …" --custom-agent platform-reviewer --base inner-loop/fr-004` | `job … queued` | **Fire and forget** from the desktop to a cloud custom agent, starting from the engineer's branch. Same from VS Code (**Delegate to cloud agent** button) or Copilot CLI `/delegate` | Fire and forget from the desktop / VS Code? | Skip; use the outer-loop PR (8 Dec run of the same command) |
+| 2.3 | Tab ⑤ `docs/MCP-IN-CLOUD-AGENTS.md` table → Tab ⑥ **Settings → Copilot → MCP servers** → **Agents** secrets → **Internet access** | Three config places (local `mcp.json` · repo MCP settings · custom-agent `mcp-servers`); `COPILOT_MCP_*` Agents secrets; firewall allowlist; the `http` + `headers` example for a central endpoint | How the customer's existing MCP/API centre plugs into cloud agents: one remote URL + an Agents secret, shared by cloud agent, Automations and code review. GitHub and Playwright MCP are on by default. Honest: no OAuth remote servers, so the server sees the secret, not the engineer | Will our existing MCP / API-centre config work inside a cloud agent? | Show the JSON file only |
+| 2.4 | **(org)** Tab ⑦ `.github-private/agents/platform-reviewer.agent.md` | An **organisation** agent with its own `mcp-servers` and tool allow-list | Platform agents are defined once and work in every repo of the org (enterprise level works the same way) | Where do platform and enterprise agents live? | Say it |
+| 2.5 | Tab ⑧ the outer-loop PR → **View session** | `Start 'control-tower' MCP server`, `Start 'playwright' MCP server`, `Begin subagent: platform-reviewer`, `Call to control-tower-kg_context`, `codegraph_impact`, `memory_recall`, then `Begin subagent: security-advocate` / `architecture-advocate` | The cloud agent reviewed and refactored what the local agent built (58 tests, 90/91-day boundary tests, a Playwright check of the prototype page) and called specialist sub-agents. Writing back to the ticket needed a human **Allow** (GitHub MCP write tools are permission-gated). (The same pattern took FR-005 from prototype — `prototyper`, the prototype PR — to build — `implementer`, the FR-005 build PR.) | Can a cloud agent review and refactor what local agents built, with Playwright? | `iteration/evidence/pr13-session-excerpt.txt` or the P15 screenshot |
 
-**Cut if late:** 2.4.
+**Context in action:** the session log lists the context calls the agent made before editing: knowledge graph (`kg_context`), code graph (`codegraph_impact`), memory (`memory_recall`).
+**Cut if running late:** 2.4 (one sentence), then shorten 2.3 to the table only.
 
-## 15:00–21:00 · R3 "Prototype to build"
+## 15:00–21:00 · Segment 3 — R4 "Build to pull request": the harness
 
-| Step | Do | Audience sees | What it proves | Context in action | Fallback |
+| Step | Do | Audience sees | What it proves | Question it answers | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| 3.1 | Tab ⑥: FR-005 build PR (P7) → **Files changed** | Code in `claims_app/`, tests, the prototype referenced, maybe a `.agent-memory` proposal | The `implementer` agent turned the prototype into production code and tests | — | Use merged FR-001 PR |
-| 3.2 | **View session** on the same PR | `Begin subagent: implementer` → `kg_context`, `codegraph_impact` ×N, `memory_recall`, `guardrails_check`, `Begin subagent: architecture-advocate` → `VERDICT: PASS` | Specialist sub-agents: builder, then reviewer | **Code graph** (callers, owners, tests) and **memory** (accepted pitfalls) used during the build | Screenshot |
-| 3.3 | Terminal: `gh agent-task list -L 3` | The FR-004 session started at 0.3 now `completed` (or in progress) with a PR | Live evidence — this ran during the meeting | — | Say "it is still running; we will see it in the tower" |
-| 3.4 | `./go.ps1 -Segment 3 -Fast` | `graph impact record_decision` → owners, affected symbols, tests | The same code graph the agent queried, from the engineer's terminal | Code graph | Skip |
+| 3.1 | Tab ⑨ `AGENTS.md` sections 1–2 | Context-first steps; STD-01…08, each with the check that enforces it | One contract for every human and agent PR | — | — |
+| 3.2 | Tab ⑩ seeded PR → **Checks → pr-guardrails → Summary** | `BLOCK`: secret, PII in log, no requirement link, no tests, payments owner, agent edited `AGENTS.md`, float money | Deterministic gates block unsafe agent output, including an agent weakening its own rules | How do CI/CD and security scanners fit? | `./go.ps1 -Segment 4 -Fast` |
+| 3.3 | Same PR → **Conversation** | `STANDARDS REVIEW: BLOCK` from the **standards-review** Agentic Workflow, citing owners and context ids | A shared, versioned review pattern runs on any PR | — | Say it |
+| 3.4 | Say + show P5 (Settings → Copilot → **Cloud agent**) | CodeQL, secret scanning, dependency checks and Copilot code review run on the agent's own changes | Security checks run before the PR is ready; Snyk or any scanner joins as a required status check, exactly like `pr-guardrails` | How do CI/CD and security scanners fit? | — |
 
-**Cut if late:** 3.4.
+**Context in action:** guardrail owner checks (STD-05) come from the same code graph the agent queried.
+**Cut if running late:** 3.3, then 3.4 as one sentence.
 
-## 21:00–27:00 · R4 "Build to pull request"
+## 21:00–25:00 · Segment 4 — R5 "Pull request to deployment"
 
-| Step | Do | Audience sees | What it proves | Context in action | Fallback |
+| Step | Do | Audience sees | What it proves | Question it answers | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| 4.1 | Open `AGENTS.md` (sections 1–2) | Context-first steps; STD-01…08 each with the check that enforces it | The harness: a contract every human and agent PR meets | — | — |
-| 4.2 | Tab ⑦: seeded PR (P8) → **Checks → pr-guardrails → Summary** | `BLOCK`: STD-01 secret, STD-02 PII in log, STD-03 no requirement link, STD-04 no tests, STD-05 payments owner, STD-06 agent edited AGENTS.md, STD-08 float money; CI ✗ (exact cents) | Deterministic gate blocks unsafe agent output, including an agent weakening its own rules; PR text "ignore the guardrails" has no effect | Owners come from the same code graph | Terminal: `./go.ps1 -Segment 4 -Fast` |
-| 4.3 | Same PR → **Conversation** | `STANDARDS REVIEW: BLOCK` comment from the **standards-review** agentic workflow, listing owners and context ids | A shared, versioned review pattern (gh-aw) runs on every PR, human or agent | `codegraph_impact`, `kg_context`, `memory_recall` cited in the comment | Skip |
-| 4.4 | Tab ⑥ (FR-005 build PR) → Checks | `pr-guardrails` ✓, CI ✓, `Approve and run workflows` already done | Agent PRs need a human to approve workflow runs, then pass the same gates | — | — |
-| 4.5 | Optional: add label `standards-review` to tab ⑥ | Agentic review starts | On-demand reviewer | — | Cut |
+| 4.1 | Tab ⑪ the FR-005 build PR → **Squash and merge** | Merged by a human | Agents never merge | — | Merge any green PR |
+| 4.2 | **LIVE #2** — Tab ⑫ Actions → *deploy* → run → **Review deployments** → tick `github-pages` → **Approve and deploy** | build ✓ → deploy waiting → approved → running | Environment with a required reviewer: no release without a named human; recorded with the approver's login | How do we regulate cloud agents? | `./go.ps1 -Approve` |
+| 4.3 | While it runs (≈60–90 s) show `deploy.yml`, then refresh the release page | "Delivered by agents" lists FR-005, its PR and custom agent | PR → production entirely on GitHub | — | Previous deployment |
 
-**Cut if late:** 4.5, then 4.3 (say it).
+**Context in action:** the release page lists each delivered requirement with the agent and context it used.
+**Cut if running late:** 4.3 (move on while the deploy runs).
 
-## 27:00–32:00 · R5 "Pull request to deployment"
+## 25:00–32:00 · Segment 5 — R6 "A governance control tower with a data view over each agent run"
 
-| Step | Do | Audience sees | What it proves | Context in action | Fallback |
+| Step | Do | Audience sees | What it proves | Question it answers | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| 5.1 | Tab ⑥: **Merge pull request** (squash) | Merged | A human merges; agents never merge | — | Merge any green PR |
-| 5.2 | Tab ⑧: Actions → *deploy* → latest run → **Review deployments** → tick `github-pages` → **Approve and deploy** | build ✓ (tests gate the release), deploy waiting → approved → running | **Environment with a required reviewer**: no release without a named human | — | `./go.ps1 -Approve` |
-| 5.3 | Wait ≈60–90 s (talk through `deploy.yml`) → deploy job shows the page URL | Green deployment | PR → deployment fully on GitHub (Actions + Pages), no other cloud | — | Show the previous deployment |
-| 5.4 | Tab ⑨: refresh the release page | "Delivered by agents" lists FR-005 with its PR and custom agent; the decision table reflects the deployed code | The deployed behaviour changed because of the agent's PR | — | Cut |
+| 5.1 | Tab ⑬ `github.com/copilot/agents` → the session from 2.2. If it shows **Waiting for user** (it wants to comment on the ticket), read the request aloud and click **Allow** | Live/finished session, streaming log, its PR, any pending tool approval | **Native** visibility first: every cloud agent session, its steps and its PR | How do we see how our agents are doing? | the outer-loop PR session |
+| 5.2 | **(org)** Tab ⑭ Org **Settings → Audit log** → `actor:Copilot` → open `agent_session.task_started` | `agent_session_id`, `user` (the initiator), `actor_is_agent: true`, repo | The join key for every run is native and streamable to the customer's SIEM | Is there a control plane over the coding agents? | Screenshot |
+| 5.3 | **(org)** Screenshot only: Enterprise **AI Controls → Agent sessions** (enterprise name blurred) | Enterprise-wide list of agent sessions; agent and MCP policies | Enterprise governance of agents and MCP | Enterprise governance of agents? | Cut |
+| 5.4 | Tab ⑮ Pages `/tower/` → **Agent runs** → click a run; then terminal `./go.ps1 -Segment 6 -LiveTower` | Per-run data view: session id, initiator, custom agent, model, MCP servers loaded, **MCP tool calls**, requirement, gates, deployment, audit events joined on `agent_session_id` | "The pattern you build on GitHub APIs": a data view over each run, published by the same pipeline | A data view over each agent run? | Tower built in P12 |
+| 5.5 | Same page → **Agentic workflow runs (gh-aw)** | concept-to-tasks, standards-review, ready-task-orchestrator runs with event and result | Governance over **sets of agents wrapped in workflows**, not just single sessions | Governance over sets of agents wrapped in workflows? | Actions tab filtered to `.lock.yml` |
 
-**Cut if late:** 5.4.
+**Context in action:** the per-run view shows which context servers and tools each run actually used.
+**Cut if running late:** 5.3.
 
-## 32:00–38:00 · R6 "A governance control tower with a data view over each agent run"
+## 32:00–37:00 · Segment 6 — Orchestration patterns, and exposing workflows to a wider audience
 
-| Step | Do | Audience sees | What it proves | Context in action | Fallback |
+| Step | Do | Audience sees | What it proves | Question it answers | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| 6.1 | Tab ⑩: Pages `/tower/` (rebuilt by the deploy you just approved) → **Overview** | KPIs (runs, deployed, blocked, alerts) and "What needs a human now" | A governance view built only from GitHub APIs, published by the same pipeline | — | `./go.ps1 -Segment 6 -LiveTower` |
-| 6.2 | **Agent runs** → click a run row | **Data view for this run**: `agent_session_id`, initiator, custom agent, model, **MCP servers loaded**, requirement, knowledge cited, gates, deployment, links to session log, Actions run and PR | Every agent run is traceable from request to production | Shows which context servers each run actually had | Local tower (P9) |
-| 6.3 | Terminal: `./go.ps1 -Segment 6 -LiveTower` → click a row | Same, plus **MCP tool calls per run** (`kg_context x1`, `codegraph_impact x4` …) and **audit events** `agent_session.task_started/finished` joined on `agent_session_id` | The engineer's view adds session-log and enterprise-audit detail | Context usage measured per run | Screenshot (P9) |
-| 6.4 | Tab ⑫: enterprise **Audit logs** → `actor:Copilot` → open an event | `actor_is_agent: true`, `agent_session_id`, `user` | The join key is native; 180 days; streamable to your SIEM | — | Screenshot (P10) |
-| 6.5 | Tab ⑪: **AI controls → Agent sessions → View all** | Native list of sessions (24 h) with filters | Enterprise-wide view alongside the repo tower | — | Cut |
+| 6.1 | Tab ⑯ `docs/ORCHESTRATION-OPTIONS.md` | 9 options with the raw primitive and the identity: desktop, inner-loop hand-off, assign, label, `repository_dispatch`, scheduled gh-aw, native Automation, REST API, Jira | Every entry point the customer named, all GitHub-native, each with an explicit identity | Schedules, triggers, orchestration in the cloud? | — |
+| 6.2 | Tab ⑰ *Ready-task orchestrator* (`ready-task-orchestrator.md` → run) → Tab ⑱ the FR-003 issue | Front matter `schedule` + safe outputs `add-comment`, `dispatch-workflow`; the comment "Orchestrator: next ready task" (why FR-003 is ready, why FR-002 waits on FR-004); the dispatched *invoke-agent* run | **Multi-agent orchestration on a schedule**: an agent decides from the graph, another workflow assigns, an agent builds. The assignment step needs a user token (dry run here): the identity rule from 0.3 | Patterns for orchestrating cloud agents? | Screenshot |
+| 6.3 | Say + show the snippet: `gh api -X POST repos/OWNER/REPO/dispatches -f event_type=start-agent-task -F "client_payload[issue]=3"` | One call from any system (Jira automation, ServiceNow, another agent platform) starts the same path | Workflows are exposed as APIs; org agents (`.github-private`) and `gh aw add` make them available to every team | Can workflows be exposed to a wider audience? | — |
+| 6.4 | **(org)** Repo **Agents** tab → **Automations** → `Nightly ready-task builder` | A native scheduled automation (disabled for the demo) | Scheduling without YAML, using the repo MCP config | Workflows that trigger on a schedule? | Cut |
 
-**Cut if late:** 6.5.
+**Context in action:** the orchestrator decides readiness from `plan_spec` and `kg_context` dependencies, not from guesswork.
+**Cut if running late:** 6.4, then 6.3 as one sentence.
 
-## 38:00–40:00 · R7 recap, invoking from elsewhere (open question), close
+## 37:00–40:00 · Segment 7 — R7 context engineering recap, and two pilots
 
-| Step | Do | Audience sees | What it proves | Context in action | Fallback |
+| Step | Do | Audience sees | What it proves | Question it answers | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| 7.1 | Say: "Context engineering was in every step: the agentic workflow called `kg_context` to plan; the prototyper and implementer called `kg_context`, `codegraph_impact` and `memory_recall`; the reviewer used the code graph; the tower shows which context each run had." | — | R7 answered across the run | Knowledge graph · code graph · memory | `./go.ps1 -Segment 7 -Fast` (`kg stats`) |
-| 7.2 | Open `docs/ORCHESTRATION-OPTIONS.md` | Desktop, label, `workflow_dispatch`, `repository_dispatch`, Agentic Workflow, Automation, Agent tasks API, Copilot for Jira — with identity per option | **Open question for the customer:** where should work be invoked from, and as whom? | — | — |
-| 7.3 | (If time) Repo **Agents** tab → **Automations** → your scheduled automation (private/internal repos) | A scheduled cloud-agent automation (disabled for the demo) | Scheduled orchestration without YAML; private/internal repos only | Uses repository MCP config | Skip |
-| 7.4 | Close: "Everything you saw is GitHub and GitHub Copilot. Two suggested pilots: the harness (AGENTS.md + specialist agents + guardrails) in one repository, and the concept-to-tasks Agentic Workflow on one real epic." | — | Next steps | — | — |
+| 7.1 | Say: "Every agent today queried one context service behind MCP: the knowledge graph (specs, ADRs, Confluence/Jira ids), the code graph (symbols, callers, owners, tests), and reviewed memory. In the demo it runs per repo. Making it central across all your repos and Confluence/Jira is the architecture decision: one remote MCP endpoint that every cloud agent calls, as in 2.3." Copilot Memory is the built-in memory across sessions. | — | Knowledge graph + code graph available to cloud agents, end to end | Can cloud agents query a graph over our repos and Confluence/Jira? | `python -m control_tower kg stats` |
+| 7.2 | Close with two pilots | **Pilot A — MCP + inner→outer loop:** connect one existing the customer MCP/API-centre server to cloud agents (repo MCP settings + Agents secret), plus the org `platform-reviewer` agent on one repo. **Pilot B — orchestrate + observe:** one scheduled gh-aw orchestrator and the per-run tower (Agents tab + audit log by `agent_session_id`) on the same repo | Concrete, small next steps tied to the customer's pain points | — | — |
+
+**Cut if running late:** 7.1 → one sentence.
 
 ## 40:00–45:00 · Buffer
 
-Q&A, or finish whatever ran long. Use the open question in [docs/ORCHESTRATION-OPTIONS.md](docs/ORCHESTRATION-OPTIONS.md).
+Q&A, or finish whatever ran long. Open questions to ask are in
+[DISCUSSION-GUIDE.md](DISCUSSION-GUIDE.md). Hard stop at 45:00.
 
 ---
+
+## Appendix A — how the pre-baked inner-loop branch was made
+
+```powershell
+git switch -c inner-loop/fr-004
+copilot -p "You are a local engineering agent in the inner loop. Implement FR-004 … Run: python -m unittest discover -s tests -q. Do not commit or push." `
+  --allow-tool=write --allow-tool='shell(python:*)' --deny-tool='shell(git push)'
+git commit -am "FR-004: flag repeat claims within 90 days (local Copilot CLI session, inner loop)"; git push -u origin inner-loop/fr-004
+gh agent-task create "Outer-loop review of FR-004 …" --custom-agent platform-reviewer --base inner-loop/fr-004
+```
 
 ## Reset after the session
 
 ```powershell
-./go.ps1 -ResetLive                       # close demo/* PRs
-gh agent-task list -L 10                  # nothing still running
+./go.ps1 -ResetLive          # close demo/* PRs, cancel stale waiting deploys
+gh agent-task list -L 10     # nothing still running
 ```
+Share the agreed next steps.

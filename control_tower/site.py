@@ -66,7 +66,8 @@ def rules() -> dict:
 
 def _detail(row: dict) -> str:
     parts = [row["notes"]] if row["notes"] else []
-    parts += [f"notification {n.get('template')}: {', '.join(n.get('document_types', []))}" for n in row["notifications"]]
+    parts += [f"notification{' ' + n['template'] if n.get('template') else ''}: {', '.join(n.get('document_types', []))}"
+              for n in row["notifications"]]
     return "; ".join(parts)
 
 

@@ -15,7 +15,7 @@
 .PARAMETER Build        LIVE: start the `implementer` custom agent for an FR id from this desktop (gh agent-task).
 .PARAMETER SeedPr       LIVE: open the 'bad' (guardrail-violating) or 'good' PR from a demo/* branch.
 .PARAMETER Approve      LIVE: approve the waiting github-pages deployment (same as clicking Review deployments).
-.PARAMETER LiveTower    Build the control tower from GitHub APIs (+ enterprise audit log when config/demo.json names one).
+.PARAMETER LiveTower    Build the control tower from GitHub APIs (+ org or enterprise audit log named in config/demo.json).
 .PARAMETER ResetLive    Close demo/* PRs.
 .PARAMETER Repo         owner/name for live paths (default: this checkout's GitHub repo).
 #>
@@ -187,7 +187,7 @@ try {
             if ($LiveTower) {
                 Use-OAuth
                 $r = Get-Repo
-                $ent = if ($config.enterprise) { @('--enterprise', $config.enterprise) } else { @() }
+                $ent = if ($config.audit_org) { @('--audit-org', $config.audit_org) } elseif ($config.enterprise) { @('--enterprise', $config.enterprise) } else { @() }
                 Run "python -m control_tower tower --github --repo $r" { Py -m control_tower tower --github --repo $r @ent --out out/control-tower.html }
             } else {
                 Run 'python -m control_tower tower' { Py -m control_tower tower --out out/control-tower.html }
@@ -198,7 +198,7 @@ try {
         7 = {
             Rule '7  Context engineering + invoking agents from elsewhere'
             Run 'python -m control_tower kg stats' { Py -m control_tower kg stats }
-            Run 'python -m control_tower identity' { Py -m control_tower identity }
+            Run 'python -m control_tower identity --hops' { Py -m control_tower identity --hops }
             Proves 'One graph links requirements, knowledge, code, owners, tests and memory; every entry point has an explicit identity.'
         }
     }

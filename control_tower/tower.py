@@ -134,7 +134,7 @@ def build(root: Path = ROOT, extra_runs: list[dict] | None = None, live: dict | 
         states[run["state"]] = states.get(run["state"], 0) + 1
     severities = [a["severity"] for r in runs for a in r["alerts"]] + ["critical"] * len(orphans)
     if live is not None:
-        source = f"live GitHub APIs: {live['repo']}" + (f" + enterprise audit log ({live['enterprise']})" if live.get("enterprise") else "")
+        source = f"live GitHub APIs: {live['repo']}" + (f" + {live['audit_source']}" if live.get("audit_source") else "")
     else:
         source = "synthetic fixtures" + (" + live gh agent-task" if extra_runs else "")
     return {
