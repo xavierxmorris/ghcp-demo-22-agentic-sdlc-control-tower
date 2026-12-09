@@ -14,7 +14,7 @@ from control_tower.guardrails import evaluate  # noqa: E402
 from control_tower.planner import load_spec  # noqa: E402
 
 REQUIRED = (
-    "README.md", "PROMPTS.md", "AGENTS.md", "go.ps1", "pyproject.toml",
+    "README.md", "DEMO-CARD.md", "WALKTHROUGH.md", "PROMPTS.md", "AGENTS.md", "go.ps1", "pyproject.toml",
     "docs/ARCHITECTURE.md", "docs/SOURCES.md", "docs/mcp/repo-mcp-config.json",
     ".github/copilot-instructions.md", ".github/workflows/ci.yml", ".github/workflows/pr-guardrails.yml",
     ".github/workflows/spec-to-issues.yml", ".github/workflows/invoke-agent.yml", ".github/workflows/deploy.yml",

@@ -374,15 +374,19 @@ class SiteTests(unittest.TestCase):
     def test_http_transport_answers_tools_list(self):
         import threading, urllib.request
         from control_tower.mcp_server import serve_http
-        threading.Thread(target=serve_http, args=(8791,), daemon=True).start()
+        import socket
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        threading.Thread(target=serve_http, args=(port,), daemon=True).start()
         import time
         for _ in range(50):
             try:
-                urllib.request.urlopen("http://127.0.0.1:8791/health", timeout=1)
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1)
                 break
             except OSError:
                 time.sleep(0.1)
-        req = urllib.request.Request("http://127.0.0.1:8791/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode(),
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode(),
                                      {"Content-Type": "application/json"})
         tools = json.loads(urllib.request.urlopen(req, timeout=5).read())["result"]["tools"]
         self.assertIn("kg_context", [t["name"] for t in tools])
@@ -394,6 +398,11 @@ class AuditRedactionTests(unittest.TestCase):
         events = redact_audit([{"action": "agent_session.task_started", "agent_session_id": "s1",
                                 "business": "internal-enterprise", "actor_ip": "10.0.0.1", "user": "dev"}])
         self.assertEqual(events, [{"action": "agent_session.task_started", "agent_session_id": "s1", "user": "dev"}])
+
+    def test_epoch_timestamps_become_iso_strings(self):
+        from control_tower.github_tower import redact_audit
+        event = redact_audit([{"@timestamp": 1796712427385, "action": "agent_session.task_started"}])[0]
+        self.assertEqual(event["@timestamp"], "2026-12-08T06:47:07Z")
 
 
 if __name__ == "__main__":

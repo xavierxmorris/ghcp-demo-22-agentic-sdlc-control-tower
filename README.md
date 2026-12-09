@@ -1,44 +1,66 @@
-# ghcp-demo-22 — Agentic SDLC on GitHub: concept → tasks → prototype → build → PR → deployment, with a control tower
+# ghcp-demo-22 — From an analyst's idea to production with GitHub Copilot agents
 
-A runnable, customer-neutral reference for an **end-to-end agentic SDLC that runs
-entirely on GitHub and GitHub Copilot**. One synthetic life-insurance claims
-feature (Fast-track claims v2) goes from a concept issue to production:
+**The story:** a claims analyst wants claimants told, in plain English, which
+documents are still missing. In 40 minutes that one request goes from an idea to
+tickets, from an engineer's laptop to a cloud agent, through guardrails and a
+human approval to production, and every agent run stays visible in one place.
 
-1. **Concept → tickets:** an Agentic Workflow (gh-aw) breaks a concept into agent-ready sub-issues; agents or engineers pick them up (Jira via MCP as an option).
-2. **Inner loop → outer loop:** a local Copilot CLI / VS Code agent builds on a branch; `gh agent-task create --base <branch> --custom-agent platform-reviewer` (or VS Code **Delegate to cloud agent**, CLI `/delegate`) hands it to an **organisation-level** cloud agent that reviews, refactors and tests it, with Playwright MCP.
-3. **MCP inside cloud agents:** local `mcp.json` vs repository MCP settings vs custom-agent `mcp-servers`, Agents secrets `COPILOT_MCP_*`, the firewall, and a central remote MCP endpoint ([docs/MCP-IN-CLOUD-AGENTS.md](docs/MCP-IN-CLOUD-AGENTS.md)).
-4. **Identity at each hop:** `python -m control_tower identity --hops` — desktop or workflow → cloud agent → MCP (a stored secret, not the engineer) → tools → humans at merge and deploy.
-5. **Harness:** guardrails, a standards-review Agentic Workflow and Copilot's own CodeQL/secret/dependency checks gate the PR (a seeded bad PR is blocked).
-6. **PR → deployment:** a human merges; the `github-pages` environment waits for a required reviewer.
-7. **Control tower:** native first (Agents tab, audit log by `agent_session_id`, AI Controls), then a data view per agent run and per Agentic Workflow run, built from GitHub APIs.
-8. **Orchestration:** a scheduled gh-aw orchestrator picks the next ready ticket from the graph, explains why on the ticket and dispatches the assignment workflow; plus `repository_dispatch`, native Automations and the raw primitives ([docs/ORCHESTRATION-OPTIONS.md](docs/ORCHESTRATION-OPTIONS.md)).
-9. **Context engineering at every step:** one context service behind MCP — a knowledge graph, a code graph and reviewed memory.
+Everything runs on **GitHub and GitHub Copilot**. The data is synthetic (a
+life-insurance claims service), and the offline paths need only Python 3.11+.
 
-Offline paths run on Python 3.11+ with the standard library only. Live paths use
-real GitHub issues, cloud agent sessions, Agentic Workflows, Actions and Pages.
+```mermaid
+flowchart LR
+  S0["0 · Who's who<br/>people, agents, identities"] --> S1["1 · Idea → tickets"]
+  S1 --> S2["2 · My laptop → cloud agent"]
+  S2 --> S3["3 · Guardrails say no"]
+  S3 --> S4["4 · A human ships it"]
+  S4 --> S5["5 · The control tower"]
+  S5 --> S6["6 · Fire and forget"]
+  S6 --> S7["7 · What the agent knew"]
+```
 
 | Start here | |
 | --- | --- |
-| Run sheet (40–45 min, click by click) | [RUN-SHEET.md](RUN-SHEET.md) |
-| Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Starting and orchestrating agents | [docs/ORCHESTRATION-OPTIONS.md](docs/ORCHESTRATION-OPTIONS.md) |
-| MCP in cloud agents | [docs/MCP-IN-CLOUD-AGENTS.md](docs/MCP-IN-CLOUD-AGENTS.md) |
-| Prompts | [PROMPTS.md](PROMPTS.md) |
-| Sources (dated) | [docs/SOURCES.md](docs/SOURCES.md) |
-| Evidence | [iteration/](iteration/) |
+| Step by step, with screenshots | [WALKTHROUGH.md](WALKTHROUGH.md) |
+| One page for the presenter | [DEMO-CARD.md](DEMO-CARD.md) |
+| Full timed run sheet and pre-flight | [RUN-SHEET.md](RUN-SHEET.md) |
+| How it fits together | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [MCP in cloud agents](docs/MCP-IN-CLOUD-AGENTS.md) · [Ways to start an agent](docs/ORCHESTRATION-OPTIONS.md) |
+
+## What you'll see
+
+| Scene | Question it answers | Where to click |
+| --- | --- | --- |
+| **0 · Who's who** (0–3 min) | Who is the identity from the desktop or a workflow through to MCP? | [Architecture](docs/ARCHITECTURE.md) · `python -m control_tower identity --hops` |
+| **1 · Idea → tickets** (3–7) | Can a ticket go to an agent or an engineer, with the agent reporting back? | **Issues** → label `concept` → its sub-issues |
+| **2 · My laptop → cloud agent** (7–15) | Fire and forget from my desktop? My MCP setup inside a cloud agent? A cloud review of local agents' work? | `gh agent-task create … --custom-agent platform-reviewer --base <branch>` · **Settings → Copilot → MCP servers** · the review PR → **View session** |
+| **3 · Guardrails say no** (15–21) | How do CI/CD and security scanners fit? | The careless PR → **Checks → pr-guardrails** · [AGENTS.md](AGENTS.md) |
+| **4 · A human ships it** (21–25) | How do we regulate what agents ship? | The change PR → **Merge** · **Actions → deploy → Review deployments** · your Pages release page |
+| **5 · The control tower** (25–32) | How are our agents, and workflows of agents, doing? | [github.com/copilot/agents](https://github.com/copilot/agents) · org audit log `actor:Copilot` · Pages `/tower/` |
+| **6 · Fire and forget** (32–37) | Schedules, triggers, orchestration, other teams? | [Ways to start an agent](docs/ORCHESTRATION-OPTIONS.md) · the orchestrator's comment on the next ready ticket |
+| **7 · What the agent knew** (37–40) | Can cloud agents query a graph over our repos and Confluence/Jira? | The scene 2 session log: what the agent looked up first |
+
+## Who each step runs as
+
+| Step | Runs as | Shows up in the audit log as |
+| --- | --- | --- |
+| Engineer starts or hands off work (laptop, VS Code, Copilot CLI, `gh agent-task`) | The engineer | The engineer, as the session's `user` |
+| Cloud agent writes code and opens the PR | Copilot, on behalf of the engineer | `actor:Copilot`, with an `agent_session_id` |
+| Cloud agent calls an MCP server (your tools, Jira, an API gateway) | A stored secret (`COPILOT_MCP_*`), **not** the engineer | The MCP server's own logs |
+| Scheduled or triggered workflow | The workflow; starting a cloud agent still needs a user token | The workflow run and the agent session |
+| Merge and release | Named humans | PR review and environment approval |
 
 ## Quick start
 
 ```powershell
 ./go.ps1 -Check              # tests, repo contract, site build (offline)
-./go.ps1                     # seven segments with presenter notes (offline)
+./go.ps1                     # the scenes with presenter notes (offline)
 ./go.ps1 -Segment 6          # the control tower page
-python -m control_tower kg context FR-003     # what an agent loads first
+python -m control_tower identity --hops
 ```
 
-Live switches (they act on `-Repo`, default this checkout's GitHub repo):
+Live switches act on `-Repo` (default: this checkout's GitHub repo):
 `-Concept`, `-Prototype FR-005`, `-Build FR-005`, `-SeedPr bad|good`, `-Approve`,
-`-Segment 6 -LiveTower`, `-ResetLive`. Clear `GH_TOKEN` first: `gh agent-task`
+`-Segment 6 -LiveTower`, `-ResetLive`. Clear `GH_TOKEN` first, because `gh agent-task`
 needs your OAuth login.
 
 ## What is in the box

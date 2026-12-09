@@ -139,8 +139,24 @@ REDACTED_AUDIT_FIELDS = frozenset({"business", "business_id", "actor_ip", "actor
                                    "external_identity_username"})
 
 
+def _iso(value):
+    # Organisation audit-log events carry epoch milliseconds; the tower sorts ISO strings.
+    if isinstance(value, (int, float)):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(value / 1000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return value
+
+
 def redact_audit(events: list) -> list:
-    return [{k: v for k, v in e.items() if k not in REDACTED_AUDIT_FIELDS} for e in events if isinstance(e, dict)]
+    out = []
+    for e in events:
+        if isinstance(e, dict):
+            kept = {k: v for k, v in e.items() if k not in REDACTED_AUDIT_FIELDS}
+            for key in ("@timestamp", "created_at"):
+                if key in kept:
+                    kept[key] = _iso(kept[key])
+            out.append(kept)
+    return out
 
 
 def collect(repo: str, runner=subprocess.run, enterprise: str = "", limit: int = 20, session_logs: bool = False,
