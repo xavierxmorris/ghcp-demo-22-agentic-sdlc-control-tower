@@ -51,3 +51,4 @@ class Claim:
     documents: list[str] = field(default_factory=list)
     status: ClaimStatus = ClaimStatus.LODGED
     notes: list[str] = field(default_factory=list)
+    notifications: list[dict[str, object]] = field(default_factory=list)

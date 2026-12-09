@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from claims_app.audit import record_decision
+from claims_app.audit import notify_outstanding_documents, record_decision
 from claims_app.fraud import risk_score
 from claims_app.intake import missing_documents
 from claims_app.models import Claim, ClaimStatus, ClaimType
@@ -28,6 +28,7 @@ def assess_claim(claim: Claim) -> Claim:
         claim.status = ClaimStatus.IN_ASSESSMENT
         claim.notes.append("awaiting documents: " + ", ".join(missing))
         record_decision(claim.claim_id, "pending", "DOCUMENTS_OUTSTANDING")
+        claim.notifications.append(notify_outstanding_documents(claim.claim_id, missing))
         return claim
     if fast_track_eligible(claim):
         claim.status = ClaimStatus.FAST_TRACKED
