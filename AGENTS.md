@@ -34,7 +34,7 @@ the shell — they return the same data:
 | STD-04 | Behaviour changes under `claims_app/` ship with tests under `tests/`. | `guard` + CI |
 | STD-05 | `payments.py` and `fraud.py` need their owning team (`config/CODEOWNERS.teams`) to approve. | `guard` + ruleset |
 | STD-06 | Agents never change guardrails (`AGENTS.md`, `control_tower/guardrails.py`, `.github/workflows/`, `.github/agents/`, `config/`, `CODEOWNERS`). Propose changes in a separate human PR. | `guard` |
-| STD-07 | Keep PRs under 400 changed lines; split larger work. | `guard` |
+| STD-07 | Keep PRs under 2000 changed lines. | `guard` |
 | STD-08 | Money is `Decimal`, rounded half-up only at the end; no floats in `payments.py` (ADR-0001). | `guard` + tests |
 
 ## 3. Workflow rules

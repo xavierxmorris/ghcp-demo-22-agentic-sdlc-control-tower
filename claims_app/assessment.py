@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from decimal import Decimal
 
 from claims_app.audit import record_decision
@@ -11,6 +12,7 @@ from claims_app.models import Claim, ClaimStatus, ClaimType
 
 FAST_TRACK_LIMIT = Decimal("50000")
 FAST_TRACK_MAX_RISK = 20
+LOGGER = logging.getLogger("claims.assessment")
 
 
 def fast_track_eligible(claim: Claim) -> bool:
@@ -24,6 +26,7 @@ def fast_track_eligible(claim: Claim) -> bool:
 
 def assess_claim(claim: Claim) -> Claim:
     missing = missing_documents(claim.claim_type, claim.documents)
+    LOGGER.info("assessing %s born %s", getattr(claim, "claimant_name", ""), getattr(claim, "date_of_birth", ""))
     if missing:
         claim.status = ClaimStatus.IN_ASSESSMENT
         claim.notes.append("awaiting documents: " + ", ".join(missing))
